@@ -1,18 +1,20 @@
 // BoopBox device test 4: both NFC readers.
 //
-// Reader A (card slot):     switches OFF OFF, TXD -> IO19, RXD -> IO22      (serial / HSU)
-// Reader B (sticker spot):  switches ON  OFF, SDA -> IO18, SCL -> IO23      (I2C)
-// Serial Monitor at 115200. Works with only reader A wired, to test one at a time.
+// Reader A (card slot):     switches ON OFF (I2C), SDA -> IO5,  SCL -> IO22   (I2C port Wire)
+// Reader B (sticker spot):  switches ON OFF (I2C), SDA -> IO18, SCL -> IO23   (I2C port Wire1)
+// Both readers answer at the same I2C address, so each gets an I2C port of its own.
+// Serial Monitor at 115200. Works with only one reader wired, to test one at a time.
 //
 // PASS: "Reader A: found PN532 ..." and "Reader B: found PN532 ...", then
 //       "A: card on  04A1B2C3" / "A: card off" as cards come and go, same for B.
 //       The UID is printed the way the phone app stores it.
-// FAIL: "Reader A: NO ANSWER" -> swap the IO19 / IO22 wires, check its switches are OFF OFF.
-//       "Reader B: NO ANSWER" -> check its switch 1 is ON, swap the SDA / SCL wires.
+// FAIL: "Reader X: NO ANSWER" -> check its switch 1 is ON (then unplug and replug USB, the
+//       reader reads its switches at power-up), then swap its SDA / SCL wires.
 
 #include <Wire.h>
 
-const int PIN_A_RX = 19, PIN_A_TX = 22;  // ESP32 side: RX listens to the reader's TXD
+// IO19 is no good here: KEY3's capacitor on it rounds off fast signals.
+const int PIN_A_SDA = 5, PIN_A_SCL = 22;
 const int PIN_B_SDA = 18, PIN_B_SCL = 23;
 const uint8_t PN532_I2C_ADDR = 0x24;
 
@@ -21,18 +23,16 @@ const bool ALTERNATE_FIELDS = true;
 
 struct Reader {
   char name;
-  bool i2c;
+  TwoWire *bus;  // each reader has an I2C port of its own: both answer at 0x24
   bool found;
   uint8_t uid[10];
   uint8_t uidLen;
   uint8_t misses;
 };
 
-Reader readerA = {'A', false, false, {0}, 0, 0};
-Reader readerB = {'B', true, false, {0}, 0, 0};
+Reader readerA = {'A', &Wire, false, {0}, 0, 0};
+Reader readerB = {'B', &Wire1, false, {0}, 0, 0};
 
-HardwareSerial &NfcSerial = Serial1;
-TwoWire &NfcWire = Wire1;  // Wire (the other I2C port) belongs to the codec
 
 // ---------------------------------------------------------------- PN532 frames
 
@@ -58,35 +58,30 @@ int parseFrame(const uint8_t *raw, int n, uint8_t *out, int maxOut) {
 }
 
 void sendBytes(Reader &r, const uint8_t *bytes, int n) {
-  if (r.i2c) {
-    NfcWire.beginTransmission(PN532_I2C_ADDR);
-    NfcWire.write(bytes, n);
-    NfcWire.endTransmission();
-  } else {
-    NfcSerial.write(bytes, n);
-    NfcSerial.flush();
-  }
+  r.bus->beginTransmission(PN532_I2C_ADDR);
+  r.bus->write(bytes, n);
+  r.bus->endTransmission();
 }
 
 // Over I2C the reader says when it has something: one status byte, 0x01 = ready.
-bool i2cReady() {
-  if (NfcWire.requestFrom(PN532_I2C_ADDR, (size_t)1, true) != 1) return false;
-  return (NfcWire.read() & 0x01) != 0;
+bool i2cReady(Reader &r) {
+  if (r.bus->requestFrom(PN532_I2C_ADDR, (size_t)1, true) != 1) return false;
+  return (r.bus->read() & 0x01) != 0;
 }
 
 // Waits until the reader is ready, then reads `want` bytes (after the status byte) into raw.
 // Returns the number read, or -1 if the reader never became ready.
-int i2cRead(uint8_t *raw, uint8_t want, uint32_t timeoutMs) {
+int i2cRead(Reader &r, uint8_t *raw, uint8_t want, uint32_t timeoutMs) {
   uint32_t start = millis();
   delay(1);
-  while (!i2cReady()) {
+  while (!i2cReady(r)) {
     if (millis() - start > timeoutMs) return -1;
     delay(3);
   }
-  size_t got = NfcWire.requestFrom(PN532_I2C_ADDR, (size_t)(want + 1), true);
-  if (got > 0) NfcWire.read();  // the status byte again
+  size_t got = r.bus->requestFrom(PN532_I2C_ADDR, (size_t)(want + 1), true);
+  if (got > 0) r.bus->read();  // the status byte again
   int n = 0;
-  while (NfcWire.available() && n < want) raw[n++] = NfcWire.read();
+  while (r.bus->available() && n < want) raw[n++] = r.bus->read();
   return n;
 }
 
@@ -95,33 +90,21 @@ int i2cRead(uint8_t *raw, uint8_t want, uint32_t timeoutMs) {
 int readFrame(Reader &r, uint8_t *out, int maxOut, uint32_t timeoutMs, bool ack) {
   uint8_t raw[48];
   int n = 0;
-  if (r.i2c) {
-    if (ack) {
-      n = i2cRead(raw, 6, timeoutMs);
-      return n < 0 ? -2 : parseFrame(raw, n, out, maxOut);
-    }
-    // Read the frame's first five bytes to learn its length, ask the reader to send the frame
-    // again (a NACK does that), then read exactly the whole frame.
-    n = i2cRead(raw, 5, timeoutMs);
-    if (n < 0) return -2;
-    if (n < 5 || raw[0] != 0x00 || raw[1] != 0x00 || raw[2] != 0xFF) return -1;
-    if ((uint8_t)(raw[3] + raw[4]) != 0) return -1;
-    int total = 5 + raw[3] + 2;
-    if (total > (int)sizeof raw) return -1;
-    sendBytes(r, PN532_NACK, sizeof PN532_NACK);
-    n = i2cRead(raw, total, 100);
+  if (ack) {
+    n = i2cRead(r, raw, 6, timeoutMs);
     return n < 0 ? -2 : parseFrame(raw, n, out, maxOut);
   }
-  uint32_t start = millis();
-  for (;;) {
-    while (NfcSerial.available() && n < (int)sizeof raw) {
-      raw[n++] = NfcSerial.read();
-      int result = parseFrame(raw, n, out, maxOut);
-      if (result != -2) return result;
-    }
-    if (millis() - start > timeoutMs || n >= (int)sizeof raw) return -2;
-    delay(1);
-  }
+  // Read the frame's first five bytes to learn its length, ask the reader to send the frame
+  // again (a NACK does that), then read exactly the whole frame.
+  n = i2cRead(r, raw, 5, timeoutMs);
+  if (n < 0) return -2;
+  if (n < 5 || raw[0] != 0x00 || raw[1] != 0x00 || raw[2] != 0xFF) return -1;
+  if ((uint8_t)(raw[3] + raw[4]) != 0) return -1;
+  int total = 5 + raw[3] + 2;
+  if (total > (int)sizeof raw) return -1;
+  sendBytes(r, PN532_NACK, sizeof PN532_NACK);
+  n = i2cRead(r, raw, total, 100);
+  return n < 0 ? -2 : parseFrame(raw, n, out, maxOut);
 }
 
 // Sends one command and waits for its answer. Returns the number of answer bytes copied to
@@ -145,9 +128,6 @@ int command(Reader &r, const uint8_t *cmd, uint8_t n, uint8_t *answer, int maxAn
   frame[k++] = (uint8_t)(0x100 - sum);
   frame[k++] = 0x00;
 
-  if (!r.i2c) {
-    while (NfcSerial.available()) NfcSerial.read();
-  }
   sendBytes(r, frame, k);
 
   if (readFrame(r, data, sizeof data, 100, true) != 0) return -1;  // the reader must acknowledge first
@@ -161,19 +141,10 @@ int command(Reader &r, const uint8_t *cmd, uint8_t n, uint8_t *answer, int maxAn
 
 // ---------------------------------------------------------------- PN532 commands
 
-void wake(Reader &r) {
-  if (r.i2c) return;  // over I2C the reader wakes when addressed
-  static const uint8_t wakeUp[] = {0x55, 0x55, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-  NfcSerial.write(wakeUp, sizeof wakeUp);
-  NfcSerial.flush();
-  delay(20);
-}
-
 bool readerBegin(Reader &r) {
   uint8_t answer[8];
   r.found = false;
   for (int attempt = 0; attempt < 3 && !r.found; attempt++) {
-    wake(r);
     static const uint8_t getFirmware[] = {0x02};
     if (command(r, getFirmware, 1, answer, sizeof answer, 200) >= 4 && answer[0] == 0x32) {
       Serial.printf("Reader %c: found PN532, firmware %u.%u\n", r.name, answer[1], answer[2]);
@@ -241,15 +212,16 @@ void setup() {
   Serial.println();
   Serial.println("BoopBox test 4: NFC readers");
 
-  NfcSerial.begin(115200, SERIAL_8N1, PIN_A_RX, PIN_A_TX);
-  NfcWire.begin(PIN_B_SDA, PIN_B_SCL, 100000);
-  NfcWire.setTimeOut(50);
+  Wire.begin(PIN_A_SDA, PIN_A_SCL, 100000);  // this test leaves the codec alone
+  Wire.setTimeOut(50);
+  Wire1.begin(PIN_B_SDA, PIN_B_SCL, 100000);
+  Wire1.setTimeOut(50);
 
   if (!readerBegin(readerA)) {
-    Serial.println("Reader A: NO ANSWER. Swap the IO19 / IO22 wires; check its switches are OFF OFF.");
+    Serial.println("Reader A: NO ANSWER. Check its switch 1 is ON; swap the IO5 / IO22 wires.");
   }
   if (!readerBegin(readerB)) {
-    Serial.println("Reader B: NO ANSWER. Check its switch 1 is ON; swap the SDA / SCL wires.");
+    Serial.println("Reader B: NO ANSWER. Check its switch 1 is ON; swap the IO18 / IO23 wires.");
   }
   if (readerA.found || readerB.found) Serial.println("Hold a card or sticker to a reader...");
 }

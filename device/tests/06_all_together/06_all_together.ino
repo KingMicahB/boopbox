@@ -1,12 +1,14 @@
 // BoopBox device test 6: everything together, for the one-hour run on battery.
 //
-// Wiring as in tests 4 and 5, speaker and SD card in. Serial Monitor at 115200 (optional:
-// the test also works with no computer attached).
+// The first build: one reader and two knobs wired straight to the kit (no expander).
+//   Reader:  switches ON OFF (I2C), SDA -> IO18, SCL -> IO23
+//   Knob 1:  CLK -> IO22, DT -> IO5               Knob 2:  CLK -> IO19, DT -> IO36 (KEY1)
+// Speaker and SD card in. Serial Monitor at 115200 (optional: it also runs with no computer).
 //
-//   Card in the slot (reader A) or sticker on the spot (reader B)  -> sound starts
-//   Both taken away                                                -> sound stops
-//   Knob 1 turn  -> volume          Knob 1 press -> pause / carry on
-//   Knob 2 turn  -> 5 seconds back / forward in test.wav (or the pitch, if there is no file)
+//   Card on the reader         -> sound starts from the beginning
+//   Card taken away            -> pause
+//   Same card back             -> carries on where it stopped; another card starts over
+//   Knob 1 turn  -> volume     Knob 2 turn  -> 5 seconds back / forward (or the pitch, no file)
 //
 // Plays /test.wav from the SD card in a loop; without a card or file it plays a tone instead.
 // Prints the reason for the last restart at the top and a status line every minute: an
@@ -20,10 +22,9 @@
 #include <ESP_I2S.h>
 #include <esp_system.h>
 
-// Reader A (serial), reader B and the expander (I2C), the expander's interrupt wire
-const int PIN_A_RX = 19, PIN_A_TX = 22;
-const int PIN_B_SDA = 18, PIN_B_SCL = 23;
-const int PIN_INT = 5;
+// The reader on I2C port Wire1 (Wire belongs to the codec). The knobs straight on the kit.
+const int PIN_R_SDA = 18, PIN_R_SCL = 23;
+const int KNOB_PINS[2][2] = {{22, 5}, {19, 36}};  // {CLK, DT}: knob 1 volume, knob 2 back / forward
 const uint8_t PN532_I2C_ADDR = 0x24;
 const bool ALTERNATE_FIELDS = true;
 
@@ -33,9 +34,6 @@ const int PIN_CODEC_SDA = 33, PIN_CODEC_SCL = 32;
 const int PIN_I2S_BCK = 27, PIN_I2S_WS = 25, PIN_I2S_DOUT = 26, PIN_I2S_MCLK = 0;
 const int PIN_AMP_ENABLE = 21;
 const uint8_t ES8388_ADDR = 0x10;
-
-const uint8_t REG_IODIRA = 0x00, REG_IODIRB = 0x01, REG_GPINTENA = 0x04, REG_INTCONA = 0x08;
-const uint8_t REG_IOCON = 0x0A, REG_GPPUA = 0x0C, REG_GPPUB = 0x0D, REG_INTCAPA = 0x10, REG_GPIOA = 0x12;
 
 const int SEEK_SECONDS = 5;
 
@@ -48,7 +46,7 @@ struct Wav {
 
 struct Reader {
   char name;
-  bool i2c;
+  TwoWire *bus;  // each reader has an I2C port of its own: both answer at 0x24
   bool found;
   uint8_t uid[10];
   uint8_t uidLen;
@@ -56,28 +54,15 @@ struct Reader {
 };
 
 struct Knob {
-  uint8_t clkBit, dtBit, swBit;
   uint8_t state;
   int8_t travel;
-  bool down;
-  uint32_t downChangedMs;
-  int32_t total;
 };
 
-Reader readerA = {'A', false, false, {0}, 0, 0};
-Reader readerB = {'B', true, false, {0}, 0, 0};
-Knob knobs[2] = {
-  {0, 1, 2, 3, 0, false, 0, 0},
-  {3, 4, 5, 3, 0, false, 0, 0},
-};
+Reader reader = {'R', &Wire1, false, {0}, 0, 0};
+Knob knobs[2];
 
-HardwareSerial &NfcSerial = Serial1;
-TwoWire &NfcWire = Wire1;  // reader B and the expander share this I2C port
-TwoWire &Bus = Wire1;
 I2SClass i2s;
 fs::FS *card = nullptr;
-uint8_t expander = 0;
-bool interruptSeen = false;
 
 Wav wav;
 bool haveWav = false;
@@ -89,7 +74,6 @@ volatile bool playing = false, paused = false;
 volatile uint32_t restartCount = 0;
 // Counted up by the knob task, read by the others
 volatile int32_t volumeTurns = 0, seekTurns = 0;
-volatile uint32_t pauseClicks = 0;
 
 // ---------------------------------------------------------------- codec (same as test 2)
 
@@ -249,35 +233,30 @@ int parseFrame(const uint8_t *raw, int n, uint8_t *out, int maxOut) {
 }
 
 void sendBytes(Reader &r, const uint8_t *bytes, int n) {
-  if (r.i2c) {
-    NfcWire.beginTransmission(PN532_I2C_ADDR);
-    NfcWire.write(bytes, n);
-    NfcWire.endTransmission();
-  } else {
-    NfcSerial.write(bytes, n);
-    NfcSerial.flush();
-  }
+  r.bus->beginTransmission(PN532_I2C_ADDR);
+  r.bus->write(bytes, n);
+  r.bus->endTransmission();
 }
 
 // Over I2C the reader says when it has something: one status byte, 0x01 = ready.
-bool i2cReady() {
-  if (NfcWire.requestFrom(PN532_I2C_ADDR, (size_t)1, true) != 1) return false;
-  return (NfcWire.read() & 0x01) != 0;
+bool i2cReady(Reader &r) {
+  if (r.bus->requestFrom(PN532_I2C_ADDR, (size_t)1, true) != 1) return false;
+  return (r.bus->read() & 0x01) != 0;
 }
 
 // Waits until the reader is ready, then reads `want` bytes (after the status byte) into raw.
 // Returns the number read, or -1 if the reader never became ready.
-int i2cRead(uint8_t *raw, uint8_t want, uint32_t timeoutMs) {
+int i2cRead(Reader &r, uint8_t *raw, uint8_t want, uint32_t timeoutMs) {
   uint32_t start = millis();
   delay(1);
-  while (!i2cReady()) {
+  while (!i2cReady(r)) {
     if (millis() - start > timeoutMs) return -1;
     delay(3);
   }
-  size_t got = NfcWire.requestFrom(PN532_I2C_ADDR, (size_t)(want + 1), true);
-  if (got > 0) NfcWire.read();  // the status byte again
+  size_t got = r.bus->requestFrom(PN532_I2C_ADDR, (size_t)(want + 1), true);
+  if (got > 0) r.bus->read();  // the status byte again
   int n = 0;
-  while (NfcWire.available() && n < want) raw[n++] = NfcWire.read();
+  while (r.bus->available() && n < want) raw[n++] = r.bus->read();
   return n;
 }
 
@@ -286,33 +265,21 @@ int i2cRead(uint8_t *raw, uint8_t want, uint32_t timeoutMs) {
 int readFrame(Reader &r, uint8_t *out, int maxOut, uint32_t timeoutMs, bool ack) {
   uint8_t raw[48];
   int n = 0;
-  if (r.i2c) {
-    if (ack) {
-      n = i2cRead(raw, 6, timeoutMs);
-      return n < 0 ? -2 : parseFrame(raw, n, out, maxOut);
-    }
-    // Read the frame's first five bytes to learn its length, ask the reader to send the frame
-    // again (a NACK does that), then read exactly the whole frame.
-    n = i2cRead(raw, 5, timeoutMs);
-    if (n < 0) return -2;
-    if (n < 5 || raw[0] != 0x00 || raw[1] != 0x00 || raw[2] != 0xFF) return -1;
-    if ((uint8_t)(raw[3] + raw[4]) != 0) return -1;
-    int total = 5 + raw[3] + 2;
-    if (total > (int)sizeof raw) return -1;
-    sendBytes(r, PN532_NACK, sizeof PN532_NACK);
-    n = i2cRead(raw, total, 100);
+  if (ack) {
+    n = i2cRead(r, raw, 6, timeoutMs);
     return n < 0 ? -2 : parseFrame(raw, n, out, maxOut);
   }
-  uint32_t start = millis();
-  for (;;) {
-    while (NfcSerial.available() && n < (int)sizeof raw) {
-      raw[n++] = NfcSerial.read();
-      int result = parseFrame(raw, n, out, maxOut);
-      if (result != -2) return result;
-    }
-    if (millis() - start > timeoutMs || n >= (int)sizeof raw) return -2;
-    delay(1);
-  }
+  // Read the frame's first five bytes to learn its length, ask the reader to send the frame
+  // again (a NACK does that), then read exactly the whole frame.
+  n = i2cRead(r, raw, 5, timeoutMs);
+  if (n < 0) return -2;
+  if (n < 5 || raw[0] != 0x00 || raw[1] != 0x00 || raw[2] != 0xFF) return -1;
+  if ((uint8_t)(raw[3] + raw[4]) != 0) return -1;
+  int total = 5 + raw[3] + 2;
+  if (total > (int)sizeof raw) return -1;
+  sendBytes(r, PN532_NACK, sizeof PN532_NACK);
+  n = i2cRead(r, raw, total, 100);
+  return n < 0 ? -2 : parseFrame(raw, n, out, maxOut);
 }
 
 // Sends one command and waits for its answer. Returns the number of answer bytes copied to
@@ -336,9 +303,6 @@ int command(Reader &r, const uint8_t *cmd, uint8_t n, uint8_t *answer, int maxAn
   frame[k++] = (uint8_t)(0x100 - sum);
   frame[k++] = 0x00;
 
-  if (!r.i2c) {
-    while (NfcSerial.available()) NfcSerial.read();
-  }
   sendBytes(r, frame, k);
 
   if (readFrame(r, data, sizeof data, 100, true) != 0) return -1;  // the reader must acknowledge first
@@ -352,19 +316,10 @@ int command(Reader &r, const uint8_t *cmd, uint8_t n, uint8_t *answer, int maxAn
 
 // ---------------------------------------------------------------- PN532 commands
 
-void wake(Reader &r) {
-  if (r.i2c) return;  // over I2C the reader wakes when addressed
-  static const uint8_t wakeUp[] = {0x55, 0x55, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-  NfcSerial.write(wakeUp, sizeof wakeUp);
-  NfcSerial.flush();
-  delay(20);
-}
-
 bool readerBegin(Reader &r) {
   uint8_t answer[8];
   r.found = false;
   for (int attempt = 0; attempt < 3 && !r.found; attempt++) {
-    wake(r);
     static const uint8_t getFirmware[] = {0x02};
     if (command(r, getFirmware, 1, answer, sizeof answer, 200) >= 4 && answer[0] == 0x32) {
       Serial.printf("Reader %c: found PN532, firmware %u.%u\n", r.name, answer[1], answer[2]);
@@ -428,68 +383,23 @@ void poll(Reader &r) {
 
 // ---------------------------------------------------------------- knobs (same as test 5)
 
-bool regWrite(uint8_t reg, uint8_t value) {
-  Bus.beginTransmission(expander);
-  Bus.write(reg);
-  Bus.write(value);
-  return Bus.endTransmission() == 0;
+uint8_t knobState(int i) {
+  return (digitalRead(KNOB_PINS[i][0]) << 1) | digitalRead(KNOB_PINS[i][1]);
 }
 
-// Reads `n` registers in a row starting at `reg`.
-bool regRead(uint8_t reg, uint8_t *out, uint8_t n) {
-  Bus.beginTransmission(expander);
-  Bus.write(reg);
-  if (Bus.endTransmission() != 0) return false;
-  if (Bus.requestFrom(expander, (size_t)n, true) != n) return false;
-  for (uint8_t i = 0; i < n; i++) out[i] = Bus.read();
-  return true;
-}
-
-// The expander can be strapped to 0x20..0x27. 0x24 is reader B, so that one is never it.
-bool findExpander() {
-  for (uint8_t addr = 0x20; addr <= 0x27; addr++) {
-    if (addr == PN532_I2C_ADDR) continue;
-    expander = addr;
-    uint8_t back = 0;
-    // A real MCP23017 remembers what is written to its pull-up register.
-    if (regWrite(REG_GPPUA, 0x5A) && regRead(REG_GPPUA, &back, 1) && back == 0x5A) return true;
-  }
-  expander = 0;
-  return false;
-}
-
-bool expanderBegin() {
-  bool ok = true;
-  ok &= regWrite(REG_IOCON, 0x44);     // one interrupt wire for both ports, open drain
-  ok &= regWrite(REG_IODIRA, 0xFF);    // port A: all inputs
-  ok &= regWrite(REG_IODIRB, 0xFF);    // port B: all inputs
-  ok &= regWrite(REG_GPPUA, 0xFF);     // pull-ups on, so nothing floats
-  ok &= regWrite(REG_GPPUB, 0xFF);
-  ok &= regWrite(REG_INTCONA, 0x00);   // interrupt on any change
-  ok &= regWrite(REG_GPINTENA, 0x3F);  // ...of the six knob pins
-  uint8_t now = 0;
-  ok &= regRead(REG_GPIOA, &now, 1);   // reading clears any pending interrupt
-  for (Knob &k : knobs) k.state = (((now >> k.clkBit) & 1) << 1) | ((now >> k.dtBit) & 1);
-  return ok;
-}
 void onTurn(int knob, int direction) {
   if (knob == 0) volumeTurns = volumeTurns + direction;
   else seekTurns = seekTurns + direction;
 }
 
-void onPress(int knob) {
-  if (knob == 0) pauseClicks = pauseClicks + 1;
-  else Serial.println("Knob 2: pressed (nothing assigned)");
-}
-
-// Feeds one snapshot of port A to both knobs.
-void feed(uint8_t port) {
+// Call about once a millisecond.
+void serviceKnobs() {
   // Which way one quarter-step went, indexed by (previous state << 2) | new state.
   static const int8_t QUARTER[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
-  uint32_t nowMs = millis();
   for (int i = 0; i < 2; i++) {
     Knob &k = knobs[i];
-    uint8_t s = (((port >> k.clkBit) & 1) << 1) | ((port >> k.dtBit) & 1);
+    uint8_t s = knobState(i);
+    if (s == k.state) continue;
     k.travel += QUARTER[(k.state << 2) | s];
     k.state = s;
     if (s == 3) {  // both contacts open: the knob is resting in a click position
@@ -497,28 +407,7 @@ void feed(uint8_t port) {
       else if (k.travel <= -2) onTurn(i, -1);
       k.travel = 0;
     }
-    bool down = ((port >> k.swBit) & 1) == 0;
-    if (down != k.down && nowMs - k.downChangedMs > 30) {
-      k.down = down;
-      k.downChangedMs = nowMs;
-      if (down) onPress(i);
-    }
   }
-}
-
-// Call often. Reads the expander when it signals a change, and every 20 ms regardless.
-void serviceKnobs() {
-  static uint32_t lastReadMs = 0;
-  bool signalled = digitalRead(PIN_INT) == LOW;
-  if (!signalled && millis() - lastReadMs < 20) return;
-  lastReadMs = millis();
-  uint8_t r[3];  // INTCAPA (port A at the moment of the change), INTCAPB, GPIOA (port A now)
-  if (!regRead(REG_INTCAPA, r, 3)) return;
-  if (signalled) {
-    interruptSeen = true;
-    feed(r[0]);
-  }
-  feed(r[2]);
 }
 
 // ---------------------------------------------------------------- tasks
@@ -598,7 +487,6 @@ void setup() {
 
   pinMode(PIN_AMP_ENABLE, OUTPUT);
   digitalWrite(PIN_AMP_ENABLE, HIGH);
-  pinMode(PIN_INT, INPUT_PULLUP);
 
   // Sound source: /test.wav if there is one, otherwise a tone.
   if (mountCard()) {
@@ -616,39 +504,44 @@ void setup() {
   Wire.begin(PIN_CODEC_SDA, PIN_CODEC_SCL, 100000);
   if (!codecBegin(volume)) Serial.println("codec: NO ANSWER (run tests 1 and 2 again)");
 
-  NfcSerial.begin(115200, SERIAL_8N1, PIN_A_RX, PIN_A_TX);
-  Wire1.begin(PIN_B_SDA, PIN_B_SCL, 100000);
+  Wire1.begin(PIN_R_SDA, PIN_R_SCL, 100000);
   Wire1.setTimeOut(50);
-  if (!readerBegin(readerA)) Serial.println("Reader A: NO ANSWER (run test 4)");
-  if (!readerBegin(readerB)) Serial.println("Reader B: NO ANSWER (run test 4)");
+  if (!readerBegin(reader)) Serial.println("Reader: NO ANSWER (run test 4)");
 
-  if (findExpander() && expanderBegin()) {
-    Serial.printf("Expander found at 0x%02X\n", expander);
-    xTaskCreatePinnedToCore(knobTask, "knobs", 4096, nullptr, 3, nullptr, 1);
-  } else {
-    expander = 0;
-    Serial.println("Expander: NOT FOUND (run test 5). Carrying on without knobs.");
+  for (int i = 0; i < 2; i++) {
+    pinMode(KNOB_PINS[i][0], INPUT);  // the KY-040 boards have their own pull-ups
+    pinMode(KNOB_PINS[i][1], INPUT);
+    knobs[i].state = knobState(i);
   }
+  xTaskCreatePinnedToCore(knobTask, "knobs", 4096, nullptr, 3, nullptr, 1);
   xTaskCreatePinnedToCore(soundTask, "sound", 8192, nullptr, 5, nullptr, 1);
-  Serial.println("Put a card in the slot or a sticker on the spot...");
+  Serial.println("Put a card on the reader...");
 }
 
 void loop() {
   static bool hadCard = false;
+  static uint8_t lastUid[10], lastLen = 0;
   static int32_t volumeSeen = 0, seekSeen = 0;
-  static uint32_t pauseSeen = 0, lastStatusMs = 0;
+  static uint32_t lastStatusMs = 0;
 
-  poll(readerA);
-  poll(readerB);
-  bool haveCard = readerA.uidLen != 0 || readerB.uidLen != 0;
+  poll(reader);
+  bool haveCard = reader.uidLen != 0;
   if (haveCard != hadCard) {
     hadCard = haveCard;
     if (haveCard) {
-      restartCount = restartCount + 1;  // start the sound from the beginning
+      bool sameCard = reader.uidLen == lastLen && memcmp(reader.uid, lastUid, lastLen) == 0;
+      if (!sameCard) {
+        memcpy(lastUid, reader.uid, reader.uidLen);
+        lastLen = reader.uidLen;
+        restartCount = restartCount + 1;  // a new card: from the beginning
+      }
       paused = false;
+      playing = true;
+      Serial.println(sameCard ? "-> carrying on" : "-> playing from the start");
+    } else {
+      paused = true;
+      Serial.println("-> paused (the same card carries on, another starts over)");
     }
-    playing = haveCard;
-    Serial.println(haveCard ? "-> playing" : "-> stopped");
   }
 
   int32_t volumeNow = volumeTurns;
@@ -659,15 +552,6 @@ void loop() {
     Serial.printf("Volume %d of 33\n", volume);
   }
 
-  uint32_t pauseNow = pauseClicks;
-  if (pauseNow != pauseSeen) {
-    pauseSeen = pauseNow;
-    if (playing) {
-      paused = !paused;
-      Serial.println(paused ? "-> paused" : "-> carrying on");
-    }
-  }
-
   int32_t seekNow = seekTurns;
   if (seekNow != seekSeen) {
     Serial.printf("Jump %+d s\n", (int)(seekNow - seekSeen) * SEEK_SECONDS);
@@ -676,11 +560,9 @@ void loop() {
 
   if (millis() - lastStatusMs >= 60000) {
     lastStatusMs = millis();
-    Serial.printf("[up %lu min] %s, volume %d, readers %c%c, knobs %s, free memory %u\n",
+    Serial.printf("[up %lu min] %s, volume %d, reader %s, free memory %u\n",
                   (unsigned long)(millis() / 60000), playing ? (paused ? "paused" : "playing") : "stopped",
-                  volume, readerA.found ? 'A' : '-', readerB.found ? 'B' : '-',
-                  expander == 0 ? "missing" : (interruptSeen ? "ok" : "ok (interrupt wire not seen yet)"),
-                  (unsigned)ESP.getFreeHeap());
+                  volume, reader.found ? "ok" : "missing", (unsigned)ESP.getFreeHeap());
   }
   delay(50);
 }

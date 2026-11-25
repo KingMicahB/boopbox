@@ -1,6 +1,6 @@
 // BoopBox device test 5: both knobs, through the MCP23017 port expander.
 //
-// Expander: SDA -> IO18, SCL -> IO23, INTA -> IO5, VCC -> 3V3, GND -> GND.
+// Expander: SDA -> IO18, SCL -> IO23, INTA -> IO19, VCC -> 3V3, GND -> GND.
 // Knob 1 (volume):         CLK -> GPA0, DT -> GPA1, SW -> GPA2
 // Knob 2 (back / forward): CLK -> GPA3, DT -> GPA4, SW -> GPA5
 // Both knobs: + -> 3V3 (never 5 V), GND -> GND. Serial Monitor at 115200.
@@ -13,7 +13,7 @@
 
 #include <Wire.h>
 
-const int PIN_SDA = 18, PIN_SCL = 23, PIN_INT = 5;
+const int PIN_SDA = 18, PIN_SCL = 23, PIN_INT = 19;  // KEY3's capacitor is on IO19: fine for this slow signal
 const uint8_t PN532_I2C_ADDR = 0x24;  // reader B sits on the same two wires
 
 // MCP23017 registers (the chip's power-on layout)
@@ -36,7 +36,7 @@ Knob knobs[2] = {
 
 TwoWire &Bus = Wire1;  // Wire (the other I2C port) belongs to the codec
 uint8_t expander = 0;  // its address once found
-bool interruptSeen = false;  // IO5 has gone low at least once
+bool interruptSeen = false;  // IO19 has gone low at least once
 
 bool regWrite(uint8_t reg, uint8_t value) {
   Bus.beginTransmission(expander);
@@ -88,7 +88,7 @@ void onTurn(int knob, int direction) {
   Serial.printf("Knob %d: %+d (total %ld)\n", knob + 1, direction, (long)knobs[knob].total);
   static int turns = 0;
   if (++turns == 8 && !interruptSeen) {
-    Serial.println("NOTE: the knobs work, but IO5 never went low. Check the INTA wire: without it");
+    Serial.println("NOTE: the knobs work, but IO19 never went low. Check the INTA wire: without it");
     Serial.println("      fast turns can be missed.");
   }
 }
@@ -153,7 +153,7 @@ void setup() {
   }
   Serial.printf("Expander found at 0x%02X\n", expander);
   if (!expanderBegin()) Serial.println("Expander: answered, but a setting did not take");
-  Serial.printf("Interrupt wire (IO5) is %s\n",
+  Serial.printf("Interrupt wire (IO19) is %s\n",
                 digitalRead(PIN_INT) == HIGH ? "resting high, as it should" : "LOW: check the INTA wire");
   Serial.println("Turn and press the knobs...");
 }

@@ -12,6 +12,47 @@ Kit. Everything added here hangs off five header pins.
 > community board definitions (sources at the end) and the kit ships in revisions that differ.
 > Phase 0 is there to confirm your revision before any wire goes on.
 
+## As built: the first bench build (2026-11-25)
+
+The bench test changed the plan below. What is actually wired and working:
+
+| Kit pin | Goes to |
+|---|---|
+| `3V3`, `GND` | Breadboard strips: reader `VCC` / `GND`, both knobs' `+` / `GND` |
+| `IO18` | Reader `SDA` (switches `1 0`, **I2C**) |
+| `IO23` | Reader `SCL` |
+| `IO22` | Knob 1 (volume) `CLK` |
+| `IO5` | Knob 1 `DT` |
+| `IO19` | Knob 2 (5 s back / forward) `CLK` |
+| `IO36` | Knob 2 `DT`, through a wire soldered to KEY1's IO36 foot (no header pin carries IO36) |
+| knob `SW` | not connected: no pin left for it. Lifting the card pauses; the same card back carries on |
+
+Sketches: `04_nfc` (the reader shows up as reader B), `05_knobs_direct`, `06_all_together`.
+
+What the bench test found:
+
+* **The board is "ESP32 Audio Kit V2.2"** with the codec on SDA 33 / SCL 32 (test 1 passes).
+* **The speaker and battery sockets take XH2.54** (2.5 mm pitch), not PH2.0.
+* **IO19 cannot carry fast signals.** KEY2 to KEY5 each have a resistor and capacitor (C57 to C60)
+  next to them; KEY3 is IO19. A loopback IO19 to IO22 is clean up to 38400 baud and garbled from
+  57600, so reader A in serial (HSU) mode at 115200 never answers. IO19 is fine for a knob.
+* **IO18 / IO23 carry I2C at 100 kHz** without trouble (KEY4 and KEY5 are on them too).
+* **IO5 / IO22 carry I2C at 100 kHz too** (a PN532 answered its firmware request there), so a
+  second reader can go on the ESP32's other I2C port. The codec would then share that port,
+  switching pins for the moment a codec setting changes; `04_nfc` and the two-reader parts of the
+  plan below are written that way.
+* **No MCP23017 was bought.** With one reader, two turn-only knobs fit on the kit's own pins.
+  Knob presses, a second reader and more buttons need the expander.
+* **Removable drives are read-only on the work PC** (company BitLocker policy). `03_sd_card` writes
+  its own `test.wav`; real songs go on the card from another computer or, later, from the app.
+* **A breadboard's strips run one way only.** On the first build 3V3 and GND landed in the same
+  strip and the kit's USB input smoked; it survived. Continuity-check 3V3 against GND before
+  every power-up.
+
+The rest of this document is the original two-reader plan, kept for when the expander arrives.
+Where it says reader A uses serial on IO19 / IO22, read: reader A in I2C mode on IO5 (SDA) /
+IO22 (SCL), and the expander's `INTA` on IO19.
+
 ## Why an extra part is needed
 
 The Audio Kit's header has only five usable pins (`IO5`, `IO18`, `IO19`, `IO22`, `IO23`). Two
@@ -38,7 +79,7 @@ readers and two encoders need ten signals. So:
 | 64 GB microSD | Audio files. Reformat as **FAT32** first (it ships as exFAT, which the ESP32 SD libraries don't read by default; Windows needs a tool such as Rufus or guiformat for FAT32 above 32 GB) | 1 |
 | Mini breadboards | Power and I2C junctions for the bench test | 2 |
 | Lever connectors | 3V3 and GND hubs in the final build | 2, one spare |
-| JST PH2.0 / XH2.54 leads | Speaker and battery plugs. Only one size fits the kit's sockets, see Phase 0 | 2 |
+| JST XH2.54 leads | Speaker and battery plugs. The V2.2 kit's sockets take XH2.54 (found in Phase 0) | 2 |
 
 ### To buy
 
@@ -182,9 +223,16 @@ first two, which tells you which socket it is in.
 until it clicks. Sketch `03_sd_card`.
 *Checkpoint:* the file list prints and `test.wav` plays.
 
-**Step 4. Power and I2C junctions.** On a mini breadboard every column of five holes is joined.
-3V3 and GND each need seven connections, so each gets two columns bridged by a male to male
-jumper. The I2C wires get one column each.
+**Step 4. Power and I2C junctions.** On a mini breadboard the holes are joined in strips of five.
+Which way the strips run depends on how the board is turned, so check with the multimeter's
+continuity setting before trusting it: two holes beep only if they are in the same strip. In the
+drawing below a "column" means one such strip of five. 3V3 and GND each need seven connections,
+so each gets two strips bridged by a male to male jumper. The I2C wires get one strip each.
+
+> **Before every power-up from here on:** USB unplugged, multimeter on continuity, one probe on
+> the 3V3 strip and one on the GND strip. A beep is a short: find it before plugging in. (On the
+> first bench build 3V3 and GND landed in the same strip; the kit's USB input smoked and
+> survived.)
 
 ```
    column:    1     2          4     5          7        8

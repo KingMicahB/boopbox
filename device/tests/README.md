@@ -10,12 +10,19 @@ lines on the Serial Monitor. Every sketch is a single file with no libraries to 
 | `03_sd_card` | Step 3 | SD card mounts, lists, writes, and `test.wav` plays |
 | `04_nfc` | Steps 5 and 6 | Reader A (serial) and reader B (I2C), one or both |
 | `05_encoders` | Step 7 | The MCP23017 expander and both knobs |
-| `06_all_together` | Step 9 | Everything at once, for the hour on battery |
+| `05_knobs_direct` | First build | Two turn-only knobs straight on the kit (no expander) |
+| `06_all_together` | Step 9 | Everything at once, for the hour on battery. Now set up for the first build: one reader, two direct knobs, lift the card to pause |
 
 ## How far these have been checked
 
-They have **not** run on the real hardware, and have not been built with the ESP32 toolchain.
-What was done instead:
+All of them compile with arduino-cli 1.6 and **esp32 core 4.0.0**. On the real kit (ESP32 Audio
+Kit V2.2), 2026-11-25: tests 1, 2 and 3 pass; `04_nfc` reads cards with the reader in I2C mode on
+IO18 / IO23; `05_knobs_direct` counts both knobs both ways; `06_all_together` plays, pauses on
+lifting the card and carries on with the same card. Reader A in serial mode does not work on this
+kit (IO19 is too slow, see the wiring plan), so `04_nfc` now runs both readers in I2C mode on two
+I2C ports. `05_encoders` (the expander) has not run on hardware: there is no expander yet.
+
+Before the bench test, this was done instead:
 
 * every sketch passes a C++ syntax and type check against stand-in Arduino headers;
 * the calls into the ESP32 core (`ESP_I2S`, `Wire`, `SD`, `SD_MMC`, `HardwareSerial`) were
@@ -56,6 +63,9 @@ ffmpeg -i song.mp3 -ac 2 -ar 44100 -c:a pcm_s16le test.wav
 
 Copy it to the top folder of the FAT32-formatted card. A minute or two is plenty (about 10 MB
 per minute).
+
+No way to write to the card from a computer (some work PCs block removable drives)? Leave it
+empty: `03_sd_card` then writes a 6 second tune there as `test.wav` itself and plays that.
 
 ## What each one prints when it works
 

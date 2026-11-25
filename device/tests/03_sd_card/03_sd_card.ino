@@ -173,6 +173,53 @@ bool writeTest() {
   return back == "boop";
 }
 
+void put16(uint8_t *b, uint16_t v) { b[0] = v; b[1] = v >> 8; }
+void put32(uint8_t *b, uint32_t v) { for (int i = 0; i < 4; i++) b[i] = v >> (8 * i); }
+
+// For when no computer can write to the card (e.g. a work PC that blocks removable drives):
+// writes a short stereo tune as a 16-bit PCM WAV, so the read-back and playback still get tested.
+bool makeTestWav(const char *path) {
+  const uint32_t rate = 44100;
+  const float notes[] = {261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 261.63, 0,
+                         293.66, 349.23, 440.00, 587.33, 440.00, 349.23, 293.66, 0};
+  const uint32_t noteFrames = rate * 4 / 10;  // 0.4 s per note
+  const uint32_t nNotes = sizeof(notes) / sizeof(notes[0]);
+  const uint32_t dataBytes = nNotes * noteFrames * 4;
+
+  File f = card->open(path, FILE_WRITE);
+  if (!f) return false;
+  uint8_t h[44];
+  memcpy(h, "RIFF", 4); put32(h + 4, 36 + dataBytes); memcpy(h + 8, "WAVEfmt ", 8);
+  put32(h + 16, 16); put16(h + 20, 1); put16(h + 22, 2); put32(h + 24, rate);
+  put32(h + 28, rate * 4); put16(h + 32, 4); put16(h + 34, 16);
+  memcpy(h + 36, "data", 4); put32(h + 40, dataBytes);
+  bool ok = f.write(h, 44) == 44;
+
+  static int16_t buf[2 * 256];
+  for (uint32_t n = 0; ok && n < nNotes; n++) {
+    float phase = 0, step = 2 * PI * notes[n] / rate;
+    for (uint32_t done = 0; ok && done < noteFrames;) {
+      uint32_t k = noteFrames - done < 256 ? noteFrames - done : 256;
+      for (uint32_t i = 0; i < k; i++) {
+        uint32_t t = done + i;
+        // Short fade in and out on each note so the joins don't click.
+        float env = 1.0f;
+        if (t < 400) env = t / 400.0f;
+        else if (t > noteFrames - 2000) env = (noteFrames - t) / 2000.0f;
+        int16_t s = notes[n] > 0 ? (int16_t)(7000 * env * sinf(phase)) : 0;
+        phase += step;
+        if (phase > 2 * PI) phase -= 2 * PI;
+        buf[2 * i] = buf[2 * i + 1] = s;
+      }
+      ok = f.write((uint8_t *)buf, k * 4) == k * 4;
+      done += k;
+    }
+  }
+  f.close();
+  if (!ok) card->remove(path);
+  return ok;
+}
+
 void playWav(const char *path) {
   Wav w;
   if (!wavOpen(*card, path, w)) return;
@@ -210,6 +257,10 @@ void setup() {
   }
   listTopFolder();
   Serial.printf("write test: %s\n", writeTest() ? "ok" : "FAILED (card locked or faulty?)");
+  if (!card->exists("/test.wav")) {
+    Serial.println("test.wav: not on the card, so writing a 6 second tune there...");
+    Serial.printf("test.wav: %s\n", makeTestWav("/test.wav") ? "written" : "WRITE FAILED");
+  }
   playWav("/test.wav");
   Serial.println("Done. Press RST on the kit to run again.");
 }
