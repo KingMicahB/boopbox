@@ -1,0 +1,141 @@
+// What the box remembers through a power cut (in the ESP32's own flash), and its clock.
+#pragma once
+
+struct Settings {
+  uint8_t volume = 18;      // 0 quietest .. 33 loudest
+  uint8_t maxVolume = 33;   // the grown-up's limit
+  bool bedOn = false;       // bedtime: a lower limit and a sleep timer between two times of day
+  uint16_t bedStart = 19 * 60, bedEnd = 7 * 60;  // minutes from midnight
+  uint8_t bedVolume = 14;
+  uint16_t bedSleepMin = 30;  // a card tapped at bedtime stops after this long (0 = plays on)
+  uint16_t napAfterMin = 5;   // nothing playing for this long: low power, a card wakes it (0 = never)
+  uint16_t deepAfterMin = 120;  // and after this long: off, a turn of knob 2 wakes it (0 = never)
+  // The box's secret. A phone gets it when it is tapped on the reader, and proves it knows it
+  // every time it connects over Bluetooth. The hotspot's password is made from it too.
+  uint8_t secret[16] = {0};
+  bool haveSecret = false;
+  bool paired = false;      // some phone has been given the secret
+} settings;
+
+Preferences prefs;
+uint32_t settingsDirtyMs = 0;  // when something changed that is not saved yet (0 = all saved)
+
+void settingsLoad() {
+  prefs.begin("boopbox", false);
+  settings.volume = prefs.getUChar("vol", settings.volume);
+  settings.maxVolume = prefs.getUChar("maxVol", settings.maxVolume);
+  settings.bedOn = prefs.getBool("bedOn", settings.bedOn);
+  settings.bedStart = prefs.getUShort("bedStart", settings.bedStart);
+  settings.bedEnd = prefs.getUShort("bedEnd", settings.bedEnd);
+  settings.bedVolume = prefs.getUChar("bedVol", settings.bedVolume);
+  settings.bedSleepMin = prefs.getUShort("bedSleep", settings.bedSleepMin);
+  settings.napAfterMin = prefs.getUShort("napAfter", settings.napAfterMin);
+  settings.deepAfterMin = prefs.getUShort("deepAfter", settings.deepAfterMin);
+  settings.paired = prefs.getBool("paired", false);
+  settings.haveSecret = prefs.getBytes("secret", settings.secret, sizeof settings.secret) == sizeof settings.secret;
+}
+
+void settingsSave() {
+  prefs.putUChar("vol", settings.volume);
+  prefs.putUChar("maxVol", settings.maxVolume);
+  prefs.putBool("bedOn", settings.bedOn);
+  prefs.putUShort("bedStart", settings.bedStart);
+  prefs.putUShort("bedEnd", settings.bedEnd);
+  prefs.putUChar("bedVol", settings.bedVolume);
+  prefs.putUShort("bedSleep", settings.bedSleepMin);
+  prefs.putUShort("napAfter", settings.napAfterMin);
+  prefs.putUShort("deepAfter", settings.deepAfterMin);
+  prefs.putBool("paired", settings.paired);
+  settingsDirtyMs = 0;
+}
+
+// Saved a few seconds after the last change, so a turn of the volume knob is one write, not thirty.
+void settingsChanged() {
+  settingsDirtyMs = millis() | 1;
+}
+
+void serviceSettings() {
+  if (settingsDirtyMs && millis() - settingsDirtyMs > 3000) settingsSave();
+}
+
+// Makes the secret the first time (call once the radio is on: that is what makes the random
+// numbers truly random).
+void settingsEnsureSecret() {
+  if (settings.haveSecret) return;
+  esp_fill_random(settings.secret, sizeof settings.secret);
+  prefs.putBytes("secret", settings.secret, sizeof settings.secret);
+  settings.haveSecret = true;
+}
+
+// HMAC-SHA256 with the box's secret as the key.
+void secretMac(const uint8_t *data, size_t len, uint8_t out[32]) {
+  uint8_t pad[64], inner[32];
+  SHA256Builder sha;
+  memset(pad, 0x36, sizeof pad);
+  for (size_t i = 0; i < sizeof settings.secret; i++) pad[i] ^= settings.secret[i];
+  sha.begin();
+  sha.add(pad, sizeof pad);
+  sha.add(data, len);
+  sha.calculate();
+  sha.getBytes(inner);
+  memset(pad, 0x5C, sizeof pad);
+  for (size_t i = 0; i < sizeof settings.secret; i++) pad[i] ^= settings.secret[i];
+  sha.begin();
+  sha.add(pad, sizeof pad);
+  sha.add(inner, sizeof inner);
+  sha.calculate();
+  sha.getBytes(out);
+}
+
+String toHex(const uint8_t *bytes, size_t n) {
+  String out;
+  char pair[3];
+  for (size_t i = 0; i < n; i++) {
+    snprintf(pair, sizeof pair, "%02x", bytes[i]);
+    out += pair;
+  }
+  return out;
+}
+
+// Fills `out` from hex text; false unless it is exactly `n` bytes of hex.
+bool fromHex(const String &hex, uint8_t *out, size_t n) {
+  if (hex.length() != 2 * n) return false;
+  for (size_t i = 0; i < n; i++) {
+    char pair[3] = {hex[2 * i], hex[2 * i + 1], 0};
+    char *end = nullptr;
+    out[i] = (uint8_t)strtol(pair, &end, 16);
+    if (end != pair + 2) return false;
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------- the clock
+//
+// The box has no clock of its own: the phone tells it the time whenever it connects. Until then
+// (after a power cut, with no phone near) bedtime does not apply.
+
+bool clockKnown = false;
+int64_t clockOffsetSec = 0;  // seconds since 1970 (local time) when millis() was 0
+
+void clockSet(int64_t epochSec, int tzMinutes) {
+  clockOffsetSec = epochSec + (int64_t)tzMinutes * 60 - (int64_t)(millis() / 1000);
+  clockKnown = true;
+}
+
+int minutesNow() {
+  int64_t local = clockOffsetSec + (int64_t)(millis() / 1000);
+  return (int)((local % 86400) / 60);
+}
+
+bool bedtimeNow() {
+  if (!settings.bedOn || !clockKnown) return false;
+  int now = minutesNow();
+  if (settings.bedStart <= settings.bedEnd) return now >= settings.bedStart && now < settings.bedEnd;
+  return now >= settings.bedStart || now < settings.bedEnd;  // through midnight
+}
+
+int volumeLimit() {
+  int limit = settings.maxVolume;
+  if (bedtimeNow() && settings.bedVolume < limit) limit = settings.bedVolume;
+  return limit;
+}

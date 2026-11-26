@@ -1,0 +1,253 @@
+// The card reader (PN532 over I2C, as in bench test 4): which card lies on it, and pairing with
+// a phone that is held to it.
+//
+// Pairing: the BoopBox app answers the reader like a contactless smart card would (Android "host
+// card emulation"). The box selects the app by its ID, then hands over its name and its secret:
+//   box    00 A4 04 00 07 F0 42 4F 4F 50 42 58 00         select "BOOPBX"
+//   phone  "BOOP" 01 .. 90 00
+//   box    80 10 00 00 14 <box id, 4 letters> <secret, 16 bytes>
+//   phone  90 00
+// From then on the phone can sign in over Bluetooth. A phone is never taken for a card.
+#pragma once
+
+const uint8_t PN532_ACK[6] = {0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00};
+const uint8_t PN532_NACK[6] = {0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00};
+volatile bool simulatedCard = false;  // the "card" serial command put a card on: don't take it off again
+uint32_t pairedAtMs = 0;
+
+// Looks for one PN532 frame in raw[0..n). Copies its data (starting with the 0xD5 marker) to out.
+// Returns the data length, 0 for an ACK frame, -1 for a damaged frame, -2 if more bytes are needed.
+int parseFrame(const uint8_t *raw, int n, uint8_t *out, int maxOut) {
+  int i = 0;
+  while (i + 1 < n && !(raw[i] == 0x00 && raw[i + 1] == 0xFF)) i++;
+  if (i + 3 >= n) return -2;
+  uint8_t len = raw[i + 2], lcs = raw[i + 3];
+  if (len == 0x00 && lcs == 0xFF) return 0;
+  if ((uint8_t)(len + lcs) != 0) return -1;
+  if (i + 4 + len + 1 > n) return -2;
+  uint8_t sum = 0;
+  for (int k = 0; k <= len; k++) sum += raw[i + 4 + k];  // data + its checksum byte
+  if (sum != 0) return -1;
+  int copy = len < maxOut ? len : maxOut;
+  memcpy(out, raw + i + 4, copy);
+  return copy;
+}
+
+void readerSend(const uint8_t *bytes, int n) {
+  Wire1.beginTransmission(PN532_I2C_ADDR);
+  Wire1.write(bytes, n);
+  Wire1.endTransmission();
+}
+
+// The reader says when it has something: one status byte, 0x01 = ready.
+bool readerReady() {
+  if (Wire1.requestFrom(PN532_I2C_ADDR, (size_t)1, true) != 1) return false;
+  return (Wire1.read() & 0x01) != 0;
+}
+
+// Waits until the reader is ready, then reads `want` bytes (after the status byte) into raw.
+// Returns the number read, or -1 if the reader never became ready.
+int readerRead(uint8_t *raw, uint8_t want, uint32_t timeoutMs) {
+  uint32_t start = millis();
+  delay(1);
+  while (!readerReady()) {
+    if (millis() - start > timeoutMs) return -1;
+    delay(3);
+  }
+  size_t got = Wire1.requestFrom(PN532_I2C_ADDR, (size_t)(want + 1), true);
+  if (got > 0) Wire1.read();  // the status byte again
+  int n = 0;
+  while (Wire1.available() && n < want) raw[n++] = Wire1.read();
+  return n;
+}
+
+// Waits for one frame from the reader: its acknowledgement if `ack`, otherwise its answer.
+// Same return values as parseFrame, with -2 = nothing in time.
+int readerFrame(uint8_t *out, int maxOut, uint32_t timeoutMs, bool ack) {
+  uint8_t raw[96];
+  int n = 0;
+  if (ack) {
+    n = readerRead(raw, 6, timeoutMs);
+    return n < 0 ? -2 : parseFrame(raw, n, out, maxOut);
+  }
+  // Read the frame's first five bytes to learn its length, ask the reader to send the frame
+  // again (a NACK does that), then read exactly the whole frame.
+  n = readerRead(raw, 5, timeoutMs);
+  if (n < 0) return -2;
+  if (n < 5 || raw[0] != 0x00 || raw[1] != 0x00 || raw[2] != 0xFF) return -1;
+  if ((uint8_t)(raw[3] + raw[4]) != 0) return -1;
+  int total = 5 + raw[3] + 2;
+  if (total > (int)sizeof raw) return -1;
+  readerSend(PN532_NACK, sizeof PN532_NACK);
+  n = readerRead(raw, total, 100);
+  return n < 0 ? -2 : parseFrame(raw, n, out, maxOut);
+}
+
+// Sends one command and waits for its answer. Returns the number of answer bytes copied to
+// `answer` (after the two-byte "answer to command X" header), or -1.
+int readerCommand(const uint8_t *cmd, uint8_t n, uint8_t *answer, int maxAnswer, uint32_t timeoutMs) {
+  uint8_t frame[80], data[80];
+  if (n + 8 > (int)sizeof frame) return -1;
+  uint8_t len = n + 1;
+  uint8_t sum = 0xD4;
+  int k = 0;
+  frame[k++] = 0x00;
+  frame[k++] = 0x00;
+  frame[k++] = 0xFF;
+  frame[k++] = len;
+  frame[k++] = (uint8_t)(0x100 - len);
+  frame[k++] = 0xD4;  // "from the host"
+  for (uint8_t i = 0; i < n; i++) {
+    frame[k++] = cmd[i];
+    sum += cmd[i];
+  }
+  frame[k++] = (uint8_t)(0x100 - sum);
+  frame[k++] = 0x00;
+
+  readerSend(frame, k);
+
+  if (readerFrame(data, sizeof data, 100, true) != 0) return -1;  // the reader must acknowledge first
+  int got = readerFrame(data, sizeof data, timeoutMs, false);
+  if (got == -2) readerSend(PN532_ACK, sizeof PN532_ACK);  // no answer in time: cancel the command
+  if (got < 2 || data[0] != 0xD5 || data[1] != (uint8_t)(cmd[0] + 1)) return -1;
+  int copy = got - 2 < maxAnswer ? got - 2 : maxAnswer;
+  if (copy > 0) memcpy(answer, data + 2, copy);
+  return copy;
+}
+
+bool readerBegin() {
+  uint8_t answer[8];
+  bool found = false;
+  for (int attempt = 0; attempt < 3 && !found; attempt++) {
+    static const uint8_t getFirmware[] = {0x02};
+    if (readerCommand(getFirmware, 1, answer, sizeof answer, 200) >= 4 && answer[0] == 0x32) {
+      Serial.printf("reader: found PN532, firmware %u.%u\n", answer[1], answer[2]);
+      found = true;
+    }
+  }
+  if (!found) return false;
+  static const uint8_t normalMode[] = {0x14, 0x01, 0x14, 0x01};        // SAMConfiguration
+  static const uint8_t fewRetries[] = {0x32, 0x05, 0xFF, 0x01, 0x02};  // give up quickly when no card
+  bool ok = readerCommand(normalMode, sizeof normalMode, answer, sizeof answer, 200) >= 0;
+  ok &= readerCommand(fewRetries, sizeof fewRetries, answer, sizeof answer, 200) >= 0;
+  if (!ok) Serial.println("reader: answered, but refused its settings");
+  return ok;
+}
+
+// One look for a card. True with its UID if one is there; `smart` = it speaks the smart card
+// protocol (ISO-DEP), as a phone does.
+bool readCard(uint8_t *uid, uint8_t &uidLen, bool &smart) {
+  static const uint8_t findCard[] = {0x4A, 0x01, 0x00};  // one ISO 14443-A card
+  uint8_t answer[40];
+  int n = readerCommand(findCard, sizeof findCard, answer, sizeof answer, 400);
+  // answer: count, target number, SENS_RES (2), SEL_RES, UID length, UID...
+  if (n < 6 || answer[0] != 1) return false;
+  smart = (answer[4] & 0x20) != 0;
+  uidLen = answer[5];
+  if (uidLen == 0 || uidLen > 10 || 6 + uidLen > n) return false;
+  memcpy(uid, answer + 6, uidLen);
+  return true;
+}
+
+void readerFieldOff() {
+  static const uint8_t rfOff[] = {0x32, 0x01, 0x00};
+  uint8_t answer[4];
+  readerCommand(rfOff, sizeof rfOff, answer, sizeof answer, 100);
+}
+
+// Sends one smart card command to what lies on the reader. Returns the answer's length (with
+// its two status bytes at the end), or -1.
+int readerExchange(const uint8_t *apdu, uint8_t n, uint8_t *answer, int maxAnswer) {
+  uint8_t cmd[72], back[72];
+  if (n + 2 > (int)sizeof cmd) return -1;
+  cmd[0] = 0x40;  // InDataExchange
+  cmd[1] = 0x01;  // with target 1
+  memcpy(cmd + 2, apdu, n);
+  int got = readerCommand(cmd, n + 2, back, sizeof back, 1500);
+  if (got < 1 || back[0] != 0x00) return -1;  // first byte: the reader's own "it went through"
+  int copy = got - 1 < maxAnswer ? got - 1 : maxAnswer;
+  memcpy(answer, back + 1, copy);
+  return copy;
+}
+
+// Something that speaks the smart card protocol is on the reader: if it is the BoopBox app,
+// hand it the box's name and secret. True = it was the app (paired or not).
+bool pairWithPhone() {
+  static const uint8_t select[] = {0x00, 0xA4, 0x04, 0x00, 0x07, 0xF0, 0x42, 0x4F, 0x4F, 0x50, 0x42, 0x58, 0x00};
+  uint8_t answer[40];
+  int n = readerExchange(select, sizeof select, answer, sizeof answer);
+  if (n < 6 || memcmp(answer, "BOOP", 4) != 0 || answer[n - 2] != 0x90 || answer[n - 1] != 0x00) return false;
+  if (pairedAtMs && millis() - pairedAtMs < 5000) return true;  // still the phone that was just paired
+  settingsEnsureSecret();
+  uint8_t pair[5 + 4 + 16] = {0x80, 0x10, 0x00, 0x00, 4 + 16};
+  memcpy(pair + 5, boxId.c_str(), 4);
+  memcpy(pair + 9, settings.secret, 16);
+  n = readerExchange(pair, sizeof pair, answer, sizeof answer);
+  if (n >= 2 && answer[n - 2] == 0x90 && answer[n - 1] == 0x00) {
+    pairedAtMs = millis() | 1;
+    settings.paired = true;
+    settingsChanged();
+    noteActivity();
+    Serial.println("pair: a phone was tapped on the box and is paired now");
+  } else {
+    Serial.println("pair: the phone's app did not take the pairing");
+  }
+  return true;
+}
+
+// The card on the reader changed: `uid` is the new one, "" = none. The player task acts on it.
+void cardChanged(const char *uid) {
+  strlcpy(wantedCard, uid, sizeof wantedCard);
+  if (uid[0]) noteActivity();
+}
+
+// One look at the reader, acting on what changed. False = the reader did not answer at all.
+void readerPoll() {
+  static uint8_t misses = 0;
+  uint8_t raw[10], len = 0;
+  bool smart = false;
+  bool present = readCard(raw, len, smart);
+  if (present && smart) {
+    // A phone (its card number is made up afresh on every tap, starting with 08) is never a card.
+    bool phone = pairWithPhone() || (len == 4 && raw[0] == 0x08);
+    if (phone) present = false;
+  }
+  readerFieldOff();
+  if (simulatedCard) return;
+  if (present) {
+    misses = 0;
+    char uid[24];
+    for (uint8_t i = 0; i < len; i++) snprintf(uid + 2 * i, 3, "%02X", raw[i]);
+    if (strcmp(uid, wantedCard) != 0) cardChanged(uid);
+  } else if (wantedCard[0] && ++misses >= 3) {  // three empty looks in a row = really gone
+    misses = 0;
+    cardChanged("");
+  }
+}
+
+void readerTask(void *) {
+  Wire1.begin(PIN_READER_SDA, PIN_READER_SCL, 100000);
+  Wire1.setTimeOut(50);
+  bool complained = false;
+  for (;;) {
+    if (!readerFound) {
+      readerFound = readerBegin();
+      if (!readerFound) {
+        if (!complained) Serial.println("reader: NO ANSWER (check its wires and switches; trying again every 5 s)");
+        complained = true;
+        vTaskDelay(pdMS_TO_TICKS(5000));
+        continue;
+      }
+    }
+    if (deepSleepWanted) {  // the box is switching off: the reader sleeps too, until it is spoken to again
+      static const uint8_t powerDown[] = {0x16, 0x80};
+      uint8_t answer[4];
+      readerCommand(powerDown, sizeof powerDown, answer, sizeof answer, 200);
+      readerParked = true;
+      vTaskSuspend(nullptr);
+    }
+    readerPoll();
+    if (napping) napBetweenLooks();  // low power: sleep until the next look (see power.h)
+    else vTaskDelay(pdMS_TO_TICKS(50));
+  }
+}
