@@ -28,6 +28,8 @@ struct Incoming {
   String base;
 } incoming;
 
+bool hotspotIsOpen();
+
 struct PlayerGuard {
   PlayerGuard() { xSemaphoreTakeRecursive(playerLock, portMAX_DELAY); }
   ~PlayerGuard() { xSemaphoreGiveRecursive(playerLock); }
@@ -87,7 +89,8 @@ bool openTrack(int i, uint32_t startSec) {
     trackFromPhone = false;
     return audio.connecttoFS(CARD, path.c_str(), startSec ? (int32_t)startSec : -1);
   }
-  if (incoming.active && cardOfPath(path) == incoming.uid) {
+  // (Only with the hotspot open: without Wi-Fi there is no network to ask, and asking crashes.)
+  if (incoming.active && hotspotIsOpen() && cardOfPath(path) == incoming.uid) {
     String url = incoming.base + path.substring(path.lastIndexOf('/') + 1);
     trackFromPhone = true;
     return audio.connecttohost(url.c_str());

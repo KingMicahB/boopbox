@@ -46,12 +46,17 @@ void hotspotOpen() {
 void hotspotClose() {
   if (!hotspot) return;
   hotspotCloseMs = 0;
+  if (incoming.active) playerIncomingDone(incoming.uid);  // what was coming from the phone can't any more
   server.stop();
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_OFF);
   hotspot = false;
   Serial.println("wifi: hotspot closed");
   if (!napping) linkBegin();
+}
+
+bool hotspotIsOpen() {
+  return hotspot;
 }
 
 // Call from the loop.
