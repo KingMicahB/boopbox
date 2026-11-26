@@ -67,6 +67,20 @@
 #include <vector>
 #include <algorithm>
 
+// 1 = build in the try at Bluetooth headphones (see "a try at Bluetooth headphones" below). It
+// keeps the older half of Bluetooth, which headphones speak, from being thrown away at start,
+// and that costs memory all the time: leave at 0 for the box as it is used.
+// Measured 2026-11-26 with a phone signed in: 55.8 KB free without it, 38.3 KB with that half
+// kept, 37.1 KB once sound for headphones was started and it had looked round. Not measured:
+// a headphone actually connected and playing.
+#define BOOPBOX_HEADPHONE_TEST 0
+#if BOOPBOX_HEADPHONE_TEST
+#include <esp32-hal-alloc-bt-classic-mem.h>
+#include <esp_gap_bt_api.h>
+#include <esp_a2dp_api.h>
+#include <esp_avrc_api.h>
+#endif
+
 #define FIRMWARE_VERSION 3
 
 const int PIN_SD_CLK = 14, PIN_SD_MISO = 2, PIN_SD_MOSI = 15, PIN_SD_CS = 13;
@@ -143,6 +157,60 @@ extern volatile bool deepSleepWanted, readerParked;
 #include "link.h"
 #include "reader.h"
 #include "power.h"
+
+// ---------------------------------------------------------------- a try at Bluetooth headphones
+
+// Only to find out whether sound for Bluetooth headphones fits beside everything else. Built in
+// with BOOPBOX_HEADPHONE_TEST 1 (see the top of this file); "headphones" on the serial port then
+// starts that part of Bluetooth, says what memory it took, and lists the headphones and
+// loudspeakers it can hear for a few seconds. It plays nothing through them.
+#if BOOPBOX_HEADPHONE_TEST
+void headphoneHeard(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param) {
+  if (event == ESP_BT_GAP_DISC_STATE_CHANGED_EVT) {
+    Serial.printf("headphones: %s\n", param->disc_st_chg.state == ESP_BT_GAP_DISCOVERY_STARTED ? "looking round..." : "done looking");
+    if (param->disc_st_chg.state != ESP_BT_GAP_DISCOVERY_STARTED) printHeap("after looking");
+    return;
+  }
+  if (event != ESP_BT_GAP_DISC_RES_EVT) return;
+  char name[64] = "";
+  for (int i = 0; i < param->disc_res.num_prop; i++) {
+    esp_bt_gap_dev_prop_t *p = &param->disc_res.prop[i];
+    uint8_t *text = nullptr;
+    uint8_t len = 0;
+    if (p->type == ESP_BT_GAP_DEV_PROP_BDNAME) {
+      text = (uint8_t *)p->val;
+      len = (uint8_t)min(p->len, 63);
+    } else if (p->type == ESP_BT_GAP_DEV_PROP_EIR && !name[0]) {
+      text = esp_bt_gap_resolve_eir_data((uint8_t *)p->val, ESP_BT_EIR_TYPE_CMPL_LOCAL_NAME, &len);
+      if (!text) text = esp_bt_gap_resolve_eir_data((uint8_t *)p->val, ESP_BT_EIR_TYPE_SHORT_LOCAL_NAME, &len);
+      if (len > 63) len = 63;
+    }
+    if (text && len) {
+      memcpy(name, text, len);
+      name[len] = 0;
+    }
+  }
+  const uint8_t *a = param->disc_res.bda;
+  Serial.printf("headphones: heard %02X:%02X:%02X:%02X:%02X:%02X  %s\n", a[0], a[1], a[2], a[3], a[4], a[5], name[0] ? name : "(no name given)");
+}
+
+void headphoneAudioEvent(esp_a2d_cb_event_t event, esp_a2d_cb_param_t *) {
+  Serial.printf("headphones: sound event %d\n", (int)event);
+}
+
+void headphoneTest() {
+  printHeap("before the headphone part of Bluetooth");
+  int gap = esp_bt_gap_register_callback(headphoneHeard);
+  int remote = esp_avrc_ct_init();
+  int events = esp_a2d_register_callback(headphoneAudioEvent);
+  int source = esp_a2d_source_init();
+  delay(800);
+  printHeap("with it started");
+  int looking = esp_bt_gap_start_discovery(ESP_BT_INQ_MODE_GENERAL_INQUIRY, 8, 0);
+  Serial.printf("headphones: started (0 = fine): listening %d, remote control %d, sound events %d, sound source %d, looking round %d\n", gap, remote,
+                events, source, looking);
+}
+#endif
 
 // ---------------------------------------------------------------- serial commands
 
@@ -288,6 +356,10 @@ void command(String line) {
     steadyMode = line == "steady on" ? 1 : line == "steady off" ? 0 : -1;
     Serial.printf("power: the processor %s\n", steadyMode == 1 ? "always stays awake (even current)" : steadyMode == 0 ? "always dozes between jobs (whines in earphones)"
                                                                                                     : "stays awake while the sound outputs are on");
+#if BOOPBOX_HEADPHONE_TEST
+  } else if (line == "headphones") {
+    headphoneTest();
+#endif
   } else if (line == "amp off" || line == "amp on") {
     digitalWrite(PIN_AMP_ENABLE, line == "amp on" ? HIGH : LOW);
     Serial.printf("sound: the loudspeaker amplifier is %s (until the sound next starts or stops)\n", line == "amp on" ? "on" : "off");
