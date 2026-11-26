@@ -382,6 +382,19 @@ void playerTask(void *) {
 // From the main loop: the outputs go off a moment after the sound stops and on as it starts,
 // and once a second the sleep timer and the volume limit (bedtime may have begun).
 void servicePlayer() {
+  // Earphones put in or pulled out (the same reading for a moment: the plug scrapes on its way).
+  static uint32_t plugChangedMs = 0;
+  bool plugged = digitalRead(PIN_EARPHONE_SWITCH) == LOW;
+  if (plugged == earphones) {
+    plugChangedMs = 0;
+  } else if (!plugChangedMs) {
+    plugChangedMs = millis() | 1;
+  } else if (millis() - plugChangedMs > 80) {
+    plugChangedMs = 0;
+    earphones = plugged;
+    ampSet();
+    Serial.printf("earphones: %s\n", earphones ? "plugged in (the loudspeaker is off, Bluetooth goes easy while sound plays)" : "out");
+  }
   static uint32_t quietSinceMs = 0;
   if (!napping) {
     if ((trackLoaded && !trackPaused) || outputsHeld) {

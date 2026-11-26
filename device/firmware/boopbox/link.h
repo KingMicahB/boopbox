@@ -267,16 +267,16 @@ String linkHandleHttp(const String &m) {
 // Every time the Bluetooth radio speaks or listens it draws a burst of current, and wired
 // earphones play that as a tick. Left to themselves the box calls out 25 to 50 times a second
 // when no phone is connected, and a connected phone is spoken with 20 to 30 times a second: a
-// fast ticking under the music. So while sound is coming out, the box calls out and speaks with
-// the phone only about once a second (the price: a button in the app takes up to that long to
-// arrive). While nothing plays the outputs are off anyway, and the link is brisk.
+// fast ticking under the music. So while sound is coming out of earphones, the box calls out and
+// speaks with the phone only about once a second (the price: a button in the app takes up to
+// that long to arrive). Through the loudspeaker, and while nothing plays, the link is brisk.
 uint16_t linkQuietMs = 1000;                // "pace <ms>" on the serial port changes it, to listen
 volatile uint16_t linkConnHandle = 0xFFFF;  // the connection, for asking the phone to change pace
 int8_t linkAdvPace = -1;                    // what calling out is set to: -1 not yet, 0 brisk, 1 quiet
 int8_t linkConnPace = -1;                   // what this connection has been asked for, the same way
 
 void serviceLinkPace() {
-  bool quiet = outputsOn;
+  bool quiet = outputsOn && earphones;  // (through the loudspeaker the clicks are not heard: stay brisk)
   if (linkAdvPace != (int8_t)quiet) {
     BLEAdvertising advertising = BLE.getAdvertising();
     bool callingOut = !linkConnected;

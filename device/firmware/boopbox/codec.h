@@ -41,6 +41,14 @@ bool codecBegin(uint8_t volume) {
 bool outputsOn = true;
 bool outputsHeld = false;  // "outputs hold" on the serial port: left on when nothing plays, to listen for noise
 
+// Earphones are in the socket (its switch pulls the pin low; servicePlayer keeps this up to
+// date). The loudspeaker's amplifier is off then, and Bluetooth goes easy (link.h).
+bool earphones = false;
+
+void ampSet() {
+  digitalWrite(PIN_AMP_ENABLE, outputsOn && !earphones ? HIGH : LOW);
+}
+
 void soundOutputs(bool on) {
   if (on == outputsOn) return;
   outputsOn = on;
@@ -55,7 +63,7 @@ void soundOutputs(bool on) {
     delay(40);
     for (uint8_t reg = 0x2E; reg <= 0x31; reg++) codecWrite(reg, codecLoudness);
     codecWrite(0x19, codecLoudness == 0 ? 0x04 : 0x00);  // heard (unless the volume is at 0)
-    digitalWrite(PIN_AMP_ENABLE, HIGH);
+    ampSet();
   } else {
     digitalWrite(PIN_AMP_ENABLE, LOW);
     codecWrite(0x19, 0x04);  // mute first, so switching off makes no click
@@ -68,7 +76,7 @@ void soundPower(bool on) {
   outputsOn = on;
   if (on) {
     codecBegin(settings.volume);
-    digitalWrite(PIN_AMP_ENABLE, HIGH);
+    ampSet();
   } else {
     digitalWrite(PIN_AMP_ENABLE, LOW);
     codecWrite(0x19, 0x04);  // mute the outputs
