@@ -308,11 +308,37 @@ void headphoneButton(esp_avrc_tg_cb_event_t event, esp_avrc_tg_cb_param_t *param
 
 // ---------------------------------------------------------------- start, look, connect
 
-bool headphonesStart() {
-  // Bluetooth is switched off and on again by the nap and by the hotspot, and comes back
-  // without this part: ask it, don't trust what was true before.
+// The sound part of Bluetooth says whether it is up. (Not what this file remembers: Bluetooth is
+// switched off and on again by the nap and by the hotspot, and what survives that is its business.)
+bool headphonePartUp() {
   esp_a2d_profile_status_t now = {};
-  if (headphonesStarted && (!linkUp || esp_a2d_get_profile_status(&now) != ESP_OK || !now.a2d_src_inited)) {
+  return esp_a2d_get_profile_status(&now) == ESP_OK && now.a2d_src_inited;
+}
+
+// Takes the headphone part of Bluetooth down in good order. Called (from link.h) just before
+// Bluetooth is switched off for the nap or the hotspot: left standing, it would still call itself
+// "up" afterwards while nothing in it worked any more.
+void headphonesStop() {
+  headphonesPlaying = false;
+  if (!headphonePartUp()) return;
+  if (headphonesConnected) {
+    esp_a2d_source_disconnect(headphonesAddress);
+    for (int i = 0; i < 80 && headphonesConnected; i++) delay(10);
+  }
+  esp_a2d_source_deinit();
+  for (int i = 0; i < 80 && headphonePartUp(); i++) delay(10);
+  esp_avrc_tg_deinit();
+  esp_avrc_ct_deinit();
+  delay(60);
+  headphonesStarted = false;
+  headphonesConnected = false;
+  headphonesConnecting = false;
+  headphonesLooking = false;
+  headphonesChanged = true;
+}
+
+bool headphonesStart() {
+  if (headphonesStarted && (!linkUp || !headphonePartUp())) {
     headphonesStarted = false;
     headphonesConnected = false;
     headphonesConnecting = false;
@@ -322,34 +348,44 @@ bool headphonesStart() {
   }
   if (headphonesStarted) return true;
   if (!headphonesKept || !linkUp) return false;
+  static uint32_t triedMs = 0;  // (if it will not start, not again at once: this is called from the loop)
+  if (triedMs && millis() - triedMs < 10000) return false;
+  triedMs = millis() | 1;
   if (!headphoneLine) headphoneLine = (int16_t *)ps_malloc(HEADPHONE_LINE * 2 * sizeof(int16_t));
   if (!headphoneFinds) headphoneFinds = xQueueCreate(8, sizeof(HeadphoneFound));
   if (!headphoneLine || !headphoneFinds) return false;
   esp_bt_io_cap_t noKeysNoScreen = ESP_BT_IO_CAP_NONE;
-  int e = esp_bt_gap_register_callback(headphoneNearby);
-  e |= esp_bt_gap_set_security_param(ESP_BT_SP_IOCAP_MODE, &noKeysNoScreen, sizeof noKeysNoScreen);
-  e |= esp_bt_gap_set_device_name(apName.c_str());
-  // The headphones' own buttons (this has to come before the sound part): play/pause, next,
+  esp_bt_gap_register_callback(headphoneNearby);
+  esp_bt_gap_set_security_param(ESP_BT_SP_IOCAP_MODE, &noKeysNoScreen, sizeof noKeysNoScreen);
+  esp_bt_gap_set_device_name(apName.c_str());
+  // Anything still standing from before Bluetooth was last off (headphonesStop() should have
+  // seen to it) is a shell that no longer works: down with it first, then a fresh start.
+  bool wasUp = headphonePartUp();
+  if (wasUp) headphonesStop();
+  // The headphones' own buttons (these have to come before the sound part): play/pause, next,
   // back and stop are taken; their volume buttons they keep to themselves.
-  e |= esp_avrc_ct_init();
-  e |= esp_avrc_tg_init();
-  e |= esp_avrc_tg_register_callback(headphoneButton);
+  esp_avrc_ct_init();
+  esp_avrc_tg_init();
+  esp_avrc_tg_register_callback(headphoneButton);
   esp_avrc_psth_bit_mask_t buttons = {};
   for (esp_avrc_pt_cmd_t key : {ESP_AVRC_PT_CMD_PLAY, ESP_AVRC_PT_CMD_PAUSE, ESP_AVRC_PT_CMD_STOP, ESP_AVRC_PT_CMD_FORWARD, ESP_AVRC_PT_CMD_BACKWARD}) {
     esp_avrc_psth_bit_mask_operation(ESP_AVRC_BIT_MASK_OP_SET, &buttons, key);
   }
-  e |= esp_avrc_tg_set_psth_cmd_filter(ESP_AVRC_PSTH_FILTER_SUPPORTED_CMD, &buttons);
-  e |= esp_a2d_register_callback(headphoneNews);
-  e |= esp_a2d_source_register_data_callback(headphoneWants);
-  e |= esp_a2d_source_init();
+  esp_avrc_tg_set_psth_cmd_filter(ESP_AVRC_PSTH_FILTER_SUPPORTED_CMD, &buttons);
+  esp_a2d_register_callback(headphoneNews);
+  esp_a2d_source_register_data_callback(headphoneWants);
+  esp_a2d_source_init();
+  for (int i = 0; i < 60 && !headphonePartUp(); i++) delay(10);  // (it comes up a moment after being asked)
   // Headphones that know the box may come back by themselves; nobody needs to find the box.
-  e |= esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_NON_DISCOVERABLE);
-  headphonesStarted = e == 0;
-  Serial.printf("headphones: that half of Bluetooth %s\n", headphonesStarted ? "is up" : "did NOT start");
+  esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_NON_DISCOVERABLE);
+  headphonesStarted = headphonePartUp();
+  Serial.printf("headphones: that half of Bluetooth %s\n", headphonesStarted ? (wasUp ? "is up (started afresh)" : "is up") : "did NOT start (trying again in 10 s)");
+  if (!headphonesStarted) return false;
+  triedMs = 0;
   printHeap("with the headphone half of Bluetooth");
   headphonesTries = 0;
   headphonesTryMs = (millis() + 1500) | 1;
-  return headphonesStarted;
+  return true;
 }
 
 // The first time headphones are wanted the box has to start afresh, keeping that half of Bluetooth.

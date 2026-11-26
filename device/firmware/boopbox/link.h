@@ -44,6 +44,7 @@ uint8_t linkNonce[16];
 String linkLine;
 #if BOOPBOX_HEADPHONES
 void headphonesCommand(const String &m);
+void headphonesStop();
 #endif
 
 bool linkReady() {
@@ -341,6 +342,9 @@ void linkBegin() {
 
 void linkEnd() {
   if (!linkUp) return;
+#if BOOPBOX_HEADPHONES
+  headphonesStop();  // the headphone part first, in good order (headphones.h)
+#endif
   linkStream.end();
   BLE.end(false);
   linkUp = false;

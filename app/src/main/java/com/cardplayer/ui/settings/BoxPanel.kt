@@ -221,22 +221,28 @@ private fun HeadphonesGroup(headphones: BoxHeadphones) {
         } else {
             SettingRow(title = stringResource(R.string.box_hp_none), note = stringResource(R.string.box_hp_intro))
         }
-        Row(
+        // One button to a line: three side by side do not fit a phone, and the last was squeezed to a sliver.
+        Column(
             Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (now.chosen && !now.connected) OutlinedButton(onClick = { headphones.connect() }) { Text(stringResource(R.string.box_hp_connect)) }
+            if (now.chosen && !now.connected) {
+                OutlinedButton(onClick = { headphones.connect() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.box_hp_connect)) }
+            }
             OutlinedButton(
                 onClick = {
                     looked = true
                     headphones.look()
                 },
-                enabled = !now.looking
+                enabled = !now.looking,
+                modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(if (now.chosen) R.string.box_hp_other else R.string.box_hp_look)) }
-            if (now.chosen) TextButton(onClick = { headphones.forget() }) { Text(stringResource(R.string.box_hp_forget)) }
+            if (now.chosen) {
+                TextButton(onClick = { headphones.forget() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.box_hp_forget)) }
+            }
         }
         if (now.looking) {
             SettingRow(title = stringResource(R.string.box_hp_looking))
