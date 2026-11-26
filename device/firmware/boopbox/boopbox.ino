@@ -305,6 +305,8 @@ void command(String line) {
     headphonesLook();
   } else if (line == "headphones off") {
     headphonesOff();
+  } else if (line == "headphones status") {
+    headphonesReport();
   } else if (line.startsWith("headphones ")) {
     headphonesConnect(line.substring(11));
 #endif

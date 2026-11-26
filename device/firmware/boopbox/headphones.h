@@ -36,10 +36,13 @@ esp_a2d_conn_hdl_t headphonesHandle = 0;
 
 // Sound waiting for Bluetooth: pairs of left and right, 44,100 pairs a second. One side writes
 // (the player), one side reads (Bluetooth), so two counters are all the care it needs.
-const uint32_t HEADPHONE_LINE = 16384;  // pairs (a power of two): about a third of a second
-int16_t *headphoneLine = nullptr;       // in the PSRAM
+const uint32_t HEADPHONE_LINE = 65536;   // pairs (a power of two): a second and a half
+const uint32_t HEADPHONE_CUSHION = 13230;  // what should be waiting: 0.3 s. The player delivers in bursts
+int16_t *headphoneLine = nullptr;        // in the PSRAM
 std::atomic<uint32_t> headphoneIn{0}, headphoneOut{0};
-volatile bool headphoneLineReady = false;  // enough is waiting to start handing it out
+volatile bool headphoneLineReady = false;  // the cushion has filled: start handing it out
+// For "status": how the line is doing.
+volatile uint32_t headphoneLowest = 0xFFFFFFFF, headphoneHighest = 0, headphoneRanDry = 0, headphoneOverflowed = 0;
 
 // Bluetooth asks for `len` bytes of sound. (-1 = "throw away what you have".)
 int32_t headphoneWants(uint8_t *buf, int32_t len) {
@@ -52,9 +55,13 @@ int32_t headphoneWants(uint8_t *buf, int32_t len) {
   uint32_t in = headphoneIn.load(std::memory_order_acquire), out = headphoneOut.load(std::memory_order_relaxed);
   uint32_t waiting = in - out, wanted = (uint32_t)len / 4;
   // Not handing out the first little bit as it arrives: the player delivers in bursts, and a line
-  // that starts empty would run dry between them (heard as crackling).
-  if (!headphoneLineReady && waiting >= 4096) headphoneLineReady = true;
+  // that starts empty would run dry between them (heard as the sound cutting in and out).
+  if (!headphoneLineReady && waiting >= HEADPHONE_CUSHION) headphoneLineReady = true;
   uint32_t give = headphoneLineReady ? min(waiting, wanted) : 0;
+  if (headphoneLineReady) {
+    if (waiting < headphoneLowest) headphoneLowest = waiting;
+    if (waiting > headphoneHighest) headphoneHighest = waiting;
+  }
   int16_t *to = (int16_t *)buf;
   for (uint32_t i = 0; i < give; i++) {
     uint32_t at = ((out + i) & (HEADPHONE_LINE - 1)) * 2;
@@ -63,7 +70,10 @@ int32_t headphoneWants(uint8_t *buf, int32_t len) {
   }
   if (give < wanted) {
     memset(to + 2 * give, 0, (wanted - give) * 4);  // nothing more: silence
-    if (headphoneLineReady && waiting == give) headphoneLineReady = false;  // ran dry (paused, or between songs)
+    if (headphoneLineReady) {  // ran dry (paused, between songs, or the cushion was too thin): fill up again first
+      headphoneLineReady = false;
+      headphoneRanDry = headphoneRanDry + 1;
+    }
   }
   headphoneOut.store(out + give, std::memory_order_release);
   return len;
@@ -82,10 +92,20 @@ void audio_process_i2s(int32_t *block, int16_t words, bool *) {
   uint32_t v = settings.volume > 33 ? 33 : settings.volume;
   int32_t gain = (int32_t)(v * v * 32768 / (33 * 33));
   uint32_t in = headphoneIn.load(std::memory_order_relaxed), out = headphoneOut.load(std::memory_order_acquire);
+  // The sound chip's pace and Bluetooth's are only nearly the same. So the line is steered: more
+  // waiting than the cushion and the sound is made a hair faster (fewer samples go in), less and
+  // it is made a hair slower. Half a percent at the very most, which nobody hears.
+  if (headphoneLineReady) {
+    int32_t over = (int32_t)(in - out) - (int32_t)HEADPHONE_CUSHION;
+    over = constrain(over, -(int32_t)HEADPHONE_CUSHION, (int32_t)HEADPHONE_CUSHION);
+    step = (uint32_t)((int64_t)step + (int64_t)step * over / ((int64_t)HEADPHONE_CUSHION * 200));
+  }
   for (int i = 0; i + 1 < words; i += 2) {
     int16_t l = (int16_t)(block[i] >> 16), r = (int16_t)(block[i + 1] >> 16);
     while (place < 65536) {
-      if (in - out < HEADPHONE_LINE - 1) {  // (full: this bit of sound is dropped; should not happen)
+      if (in - out >= HEADPHONE_LINE - 1) {
+        headphoneOverflowed = headphoneOverflowed + 1;  // full: this bit of sound is dropped
+      } else {
         int32_t mixL = lastL + (int32_t)(((int64_t)(l - lastL) * place) >> 16);
         int32_t mixR = lastR + (int32_t)(((int64_t)(r - lastR) * place) >> 16);
         uint32_t at = (in & (HEADPHONE_LINE - 1)) * 2;
@@ -252,4 +272,19 @@ void headphonesConnect(const String &address) {
 void headphonesOff() {
   headphonesPlaying = false;
   if (headphonesConnected) esp_a2d_source_disconnect(headphonesAddress);
+}
+
+// For "status".
+void headphonesReport() {
+  if (!headphonesConnected) {
+    Serial.printf("headphones: %s\n", headphonesStarted ? "none connected" : "that half of Bluetooth is not started");
+    return;
+  }
+  uint32_t waiting = headphoneIn.load() - headphoneOut.load();
+  Serial.printf("headphones: %s, %s; waiting sound %u ms (lowest %u, highest %u), ran dry %u times, overflowed %u\n",
+                headphoneAddressText(headphonesAddress).c_str(), headphonesPlaying ? "playing through them" : "connected, not playing",
+                (unsigned)(waiting * 1000 / 44100), (unsigned)(headphoneLowest == 0xFFFFFFFF ? 0 : headphoneLowest * 1000 / 44100),
+                (unsigned)(headphoneHighest * 1000 / 44100), (unsigned)headphoneRanDry, (unsigned)headphoneOverflowed);
+  headphoneLowest = 0xFFFFFFFF;  // (lowest and highest: since the last time this was asked)
+  headphoneHighest = 0;
 }
