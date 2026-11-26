@@ -42,6 +42,9 @@ volatile bool linkStateWanted = false;  // something changed: tell the phone fro
 volatile uint32_t linkAuthedMs = 0;  // when the phone signed in
 uint8_t linkNonce[16];
 String linkLine;
+#if BOOPBOX_HEADPHONES
+void headphonesCommand(const String &m);
+#endif
 
 bool linkReady() {
   return linkUp && linkConnected && linkAuthed;
@@ -242,6 +245,10 @@ void linkHandle(const String &m) {
     linkReply(m, true, "");
   } else if (c == "nocard") {
     Serial.printf("card %s: the phone has nothing for it\n", jsonStr(m, "uid").c_str());
+#if BOOPBOX_HEADPHONES
+  } else if (c == "hp") {  // Bluetooth headphones: headphones.h
+    headphonesCommand(m);
+#endif
   } else {
     linkReply(m, false, "unknown command");
   }

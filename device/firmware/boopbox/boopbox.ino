@@ -67,14 +67,11 @@
 #include <vector>
 #include <algorithm>
 
-// 1 = build in Bluetooth headphones (headphones.h). It keeps the older half of Bluetooth, which
-// headphones speak, from being thrown away at start, and that costs about 17 KB of memory all
-// the time. Measured 2026-11-26 with a phone signed in: 55.8 KB free without it, 38.3 KB with
-// that half kept, 37.1 KB once the headphone part was started and had looked round.
-#define BOOPBOX_HEADPHONES 0
-#if BOOPBOX_HEADPHONES
-#include <esp32-hal-alloc-bt-classic-mem.h>
-#endif
+// 1 = build in Bluetooth headphones (headphones.h). A box that has never been given headphones
+// pays nothing for it: the memory they need is only kept once they have been asked for.
+// Measured 2026-11-26, memory free with a phone signed in: 55.8 KB without headphones; with
+// them asked for 38 KB, connected 31 KB, a song playing through them 29 KB (lowest seen 24 KB).
+#define BOOPBOX_HEADPHONES 1
 
 #define FIRMWARE_VERSION 3
 
@@ -303,12 +300,17 @@ void command(String line) {
 #if BOOPBOX_HEADPHONES
   } else if (line == "headphones") {
     headphonesLook();
-  } else if (line == "headphones off") {
-    headphonesOff();
+  } else if (line == "headphones forget") {
+    headphonesForget();
+  } else if (line == "headphones connect") {
+    headphonesTries = 0;
+    headphonesTry();
   } else if (line == "headphones status") {
     headphonesReport();
   } else if (line.startsWith("headphones ")) {
-    headphonesConnect(line.substring(11));
+    uint8_t address[6];
+    if (headphoneAddressFrom(line.substring(11), address)) headphonesPick(address, "");
+    else Serial.println("headphones: that is not an address (AA:BB:CC:DD:EE:FF)");
 #endif
   } else if (line == "amp off" || line == "amp on") {
     digitalWrite(PIN_AMP_ENABLE, line == "amp on" ? HIGH : LOW);
@@ -371,6 +373,9 @@ void loop() {
   serviceHotspot();
   servicePlayer();
   serviceSettings();
+#if BOOPBOX_HEADPHONES
+  serviceHeadphones();
+#endif
   if (hotspot) server.handleClient();
   static String line;
   while (Serial.available()) {
