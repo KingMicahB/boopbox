@@ -8,10 +8,15 @@ bool codecWrite(uint8_t reg, uint8_t value) {
   return Wire.endTransmission() == 0;
 }
 
+uint8_t codecLoudness = 18;  // the volume last set, 0..33
+
+// The chip's quietest step is still sound (45 dB down), so volume 0 is its mute instead.
 bool codecVolume(uint8_t v) {
   if (v > 33) v = 33;
+  codecLoudness = v;
   bool ok = true;
   for (uint8_t reg = 0x2E; reg <= 0x31; reg++) ok &= codecWrite(reg, v);
+  ok &= codecWrite(0x19, v == 0 ? 0x04 : 0x00);
   return ok;
 }
 
@@ -27,20 +32,21 @@ bool codecBegin(uint8_t volume) {
   ok &= codecWrite(0x04, 0x3C);
   ok &= codecWrite(0x02, 0xF0);
   ok &= codecWrite(0x02, 0x00);
-  ok &= codecWrite(0x19, 0x00);
+  ok &= codecWrite(0x19, volume == 0 ? 0x04 : 0x00);
   return ok;
 }
 
 // The outputs (earphone socket and amplifier) are switched off while nothing plays. Left on,
 // wired earphones let every small disturbance on the board through as ticking and hiss.
 bool outputsOn = true;
+bool outputsHeld = false;  // "outputs hold" on the serial port: left on when nothing plays, to listen for noise
 
 void soundOutputs(bool on) {
   if (on == outputsOn) return;
   outputsOn = on;
   if (on) {
     codecWrite(0x04, 0x3C);  // output stages on
-    codecWrite(0x19, 0x00);  // and heard
+    codecWrite(0x19, codecLoudness == 0 ? 0x04 : 0x00);  // and heard (unless the volume is at 0)
     digitalWrite(PIN_AMP_ENABLE, HIGH);
   } else {
     digitalWrite(PIN_AMP_ENABLE, LOW);

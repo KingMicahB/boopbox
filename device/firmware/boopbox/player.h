@@ -384,7 +384,7 @@ void playerTask(void *) {
 void servicePlayer() {
   static uint32_t quietSinceMs = 0;
   if (!napping) {
-    if (trackLoaded && !trackPaused) {
+    if ((trackLoaded && !trackPaused) || outputsHeld) {
       quietSinceMs = 0;
       soundOutputs(true);
     } else if (!quietSinceMs) {

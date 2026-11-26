@@ -39,6 +39,7 @@ bool linkUp = false;              // Bluetooth is switched on
 volatile bool linkConnected = false;
 volatile bool linkAuthed = false;
 volatile bool linkStateWanted = false;  // something changed: tell the phone from the main loop
+volatile uint32_t linkAuthedMs = 0;  // when the phone signed in
 uint8_t linkNonce[16];
 String linkLine;
 
@@ -159,6 +160,7 @@ void linkHandle(const String &m) {
     memcpy(both + 16, ours, 16);
     secretMac(both, sizeof both, mine);
     linkAuthed = true;
+    linkAuthedMs = millis();
     if (!settings.paired) {
       settings.paired = true;
       settingsChanged();
@@ -262,10 +264,51 @@ String linkHandleHttp(const String &m) {
 
 // ---------------------------------------------------------------- on, off, and the loop's share
 
+// Every time the Bluetooth radio speaks or listens it draws a burst of current, and wired
+// earphones play that as a tick. Left to themselves the box calls out 25 to 50 times a second
+// when no phone is connected, and a connected phone is spoken with 20 to 30 times a second: a
+// fast ticking under the music. So while sound is coming out, the box calls out and speaks with
+// the phone only about once a second (the price: a button in the app takes up to that long to
+// arrive). While nothing plays the outputs are off anyway, and the link is brisk.
+uint16_t linkQuietMs = 1000;                // "pace <ms>" on the serial port changes it, to listen
+volatile uint16_t linkConnHandle = 0xFFFF;  // the connection, for asking the phone to change pace
+int8_t linkAdvPace = -1;                    // what calling out is set to: -1 not yet, 0 brisk, 1 quiet
+int8_t linkConnPace = -1;                   // what this connection has been asked for, the same way
+
+void serviceLinkPace() {
+  bool quiet = outputsOn;
+  if (linkAdvPace != (int8_t)quiet) {
+    BLEAdvertising advertising = BLE.getAdvertising();
+    bool callingOut = !linkConnected;
+    if (callingOut) advertising.stop();
+    advertising.setInterval(quiet ? linkQuietMs : 150, quiet ? linkQuietMs + linkQuietMs / 4 : 250);
+    if (callingOut) advertising.start();
+    linkAdvPace = quiet;
+  }
+  if (!linkReady()) {
+    linkConnPace = -1;
+    return;
+  }
+  // Not straight after the phone has connected: it is still finding its way round the box then,
+  // which at a slow pace would take many seconds.
+  if (linkConnPace == (int8_t)quiet || millis() - linkAuthedMs < 1500 || linkConnHandle == 0xFFFF) return;
+  if (quiet || linkConnPace == 1) {  // (a link that was never slowed down is left as the phone set it up)
+    BLEConnParams pace;
+    pace.maxInterval = quiet ? min(3200, linkQuietMs * 4 / 5) : 40;  // in units of 1.25 ms
+    pace.minInterval = quiet ? max(6, pace.maxInterval * 3 / 4) : 24;
+    pace.latency = 0;
+    pace.timeout = quiet ? min(3200, max(600, linkQuietMs * 6 / 10)) : 400;  // in units of 10 ms
+    BTStatus status = BLE.createServer().updateConnParams(linkConnHandle, pace);
+    if (!status) Serial.printf("link: could not ask the phone for a %s pace (%s)\n", quiet ? "quiet" : "brisk", status.toString());
+  }
+  linkConnPace = quiet;
+}
+
 void linkBegin() {
   if (linkUp || hotspot) return;
   if (!linkLock) linkLock = xSemaphoreCreateMutex();
-  linkStream.onConnect([](const BLEConnInfo &) {
+  linkStream.onConnect([](const BLEConnInfo &connection) {
+    linkConnHandle = connection.getHandle();
     linkConnected = true;
     linkAuthed = false;
     Serial.println("link: something connected over Bluetooth");
@@ -277,6 +320,13 @@ void linkBegin() {
   });
   BTStatus status = linkStream.begin(apName);
   linkUp = (bool)status;
+  linkAdvPace = -1;
+  linkConnPace = -1;
+  if (linkUp) {
+    BLE.createServer().onConnParamsUpdate([](BLEServer &, const BLEConnInfo &connection) {
+      Serial.printf("link: the phone is spoken with every %u ms now\n", (unsigned)(connection.getInterval() * 5 / 4));
+    });
+  }
   if (!linkUp) Serial.printf("link: Bluetooth did not start (%s)\n", status.toString());
   else Serial.printf("link: Bluetooth on as \"%s\"\n", apName.c_str());
   settingsEnsureSecret();
@@ -294,6 +344,7 @@ void linkEnd() {
 // Call from the loop.
 void serviceLink() {
   if (!linkUp) return;
+  serviceLinkPace();
   while (linkStream.available()) {
     char ch = (char)linkStream.read();
     if (ch == '\n' || ch == '\r') {

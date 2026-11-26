@@ -156,6 +156,17 @@ void readerFieldOff() {
   readerCommand(rfOff, sizeof rfOff, answer, sizeof answer, 100);
 }
 
+// How strong the reader's radio field is: 63 = full (what the reader starts with), less = weaker
+// and less current. The other ten values are the reader's own for this kind of card. Asked for
+// with "rfpower <n>" on the serial port; the reader task sets it before its next look.
+volatile int wantedFieldStrength = -1;
+
+bool readerFieldStrength(uint8_t strength) {
+  uint8_t cmd[] = {0x32, 0x0A, 0x59, 0xF4, (uint8_t)(strength & 0x3F), 0x11, 0x4D, 0x85, 0x61, 0x6F, 0x26, 0x62, 0x87};
+  uint8_t answer[4];
+  return readerCommand(cmd, sizeof cmd, answer, sizeof answer, 200) >= 0;
+}
+
 // Sends one smart card command to what lies on the reader. Returns the answer's length (with
 // its two status bytes at the end), or -1.
 int readerExchange(const uint8_t *apdu, uint8_t n, uint8_t *answer, int maxAnswer) {
@@ -204,32 +215,78 @@ void cardChanged(const char *uid) {
 }
 
 bool fieldPulsed = false;  // "field pulse" on the serial port: the old way, to hear the difference
+volatile bool readerPaused = false;  // "reader off": the reader is left alone (a card that was on stays "on")
 
-// One look at the reader, acting on what changed. False = the reader did not answer at all.
+// Every look at the reader is heard in wired earphones as a tick (it comes through the power
+// wires, not through the air). So a card that rests on the reader is not searched for a dozen
+// times a second: it is asked for a few of its bytes now and then, which is one short message.
+uint16_t restingGapMs = 400;  // how often ("look <ms>" on the serial port changes it, to listen)
+uint16_t readerGapMs = 50;    // the wait before the next look, set by each look
+
+// The card that the last full look found is still selected: does it answer? (A READ of its first
+// page, which every sticker and card of the usual kind, "type 2", answers.)
+bool cardStillThere() {
+  static const uint8_t readFirstPage[] = {0x30, 0x00};
+  uint8_t answer[20];
+  return readerExchange(readFirstPage, sizeof readFirstPage, answer, sizeof answer) >= 16;
+}
+
+// One look at the reader, acting on what changed.
 void readerPoll() {
   static uint8_t misses = 0;
+  static bool resting = false;      // the card in wantedCard is selected: ask it, don't search
+  static bool answersReads = true;  // (false: this card is of a kind that doesn't answer the question)
+  static uint8_t askFails = 0;      // questions in a row that the resting card did not answer
+  bool askFailed = false;
+  readerGapMs = 50;
+  if (resting && wantedCard[0] && !simulatedCard && !napping && !fieldPulsed) {
+    if (cardStillThere()) {
+      misses = 0;
+      askFails = 0;
+      readerGapMs = restingGapMs;
+      return;
+    }
+    // Gone, or a hiccup: the full look below tells. It starts from a field that was off, because
+    // a card left in the middle of a conversation does not answer a search.
+    resting = false;
+    askFailed = true;
+    readerFieldOff();
+  }
   uint8_t raw[10], len = 0;
-  bool smart = false;
+  bool smart = false, phone = false;
   bool present = readCard(raw, len, smart);
   if (present && smart) {
     // A phone (its card number is made up afresh on every tap, starting with 08) is never a card.
-    bool phone = pairWithPhone() || (len == 4 && raw[0] == 0x08);
+    phone = pairWithPhone() || (len == 4 && raw[0] == 0x08);
     if (phone) present = false;
   }
-  // The reader's radio field stays on between looks while the box is awake. Switching it off
-  // and on eight times a second is a pulse of current each time, and wired earphones play it:
-  // a fast ticking. Only the nap, with seconds between looks, switches it off to save power.
-  if (napping || fieldPulsed) readerFieldOff();
-  if (simulatedCard) return;
-  if (present) {
-    misses = 0;
-    char uid[24];
-    for (uint8_t i = 0; i < len; i++) snprintf(uid + 2 * i, 3, "%02X", raw[i]);
-    if (strcmp(uid, wantedCard) != 0) cardChanged(uid);
-  } else if (wantedCard[0] && ++misses >= 3) {  // three empty looks in a row = really gone
-    misses = 0;
-    cardChanged("");
+  if (!simulatedCard) {
+    if (present) {
+      misses = 0;
+      char uid[24];
+      for (uint8_t i = 0; i < len; i++) snprintf(uid + 2 * i, 3, "%02X", raw[i]);
+      if (strcmp(uid, wantedCard) != 0) {
+        cardChanged(uid);
+        answersReads = true;  // a new card: find out
+        askFails = 0;
+      } else if (askFailed && ++askFails >= 2) {
+        answersReads = false;  // there all along, so it is the question it does not answer: search for it, slowly
+      }
+      resting = !smart && answersReads;
+      if (!napping) readerGapMs = restingGapMs;  // it is there: no hurry to look again
+    } else if (wantedCard[0] && ++misses >= 3) {  // three empty looks in a row = really gone
+      misses = 0;
+      resting = false;
+      cardChanged("");
+    }
   }
+  // The radio field stays on only where that is safe: while waiting for a card with none on
+  // (a card that arrives answers a search), and over a resting card that is being asked rather
+  // than searched for. Everywhere else it goes off, so the next search starts afresh: after a
+  // miss, over a card that does not answer the question, over a phone, and in the nap (seconds
+  // between looks) to save power.
+  bool keepField = !napping && !fieldPulsed && !phone && (simulatedCard || (present ? resting : !wantedCard[0]));
+  if (!keepField) readerFieldOff();
 }
 
 // A reader that was cut off in the middle of an answer (the ESP32 restarted) keeps holding the
@@ -281,8 +338,21 @@ void readerTask(void *) {
       readerParked = true;
       vTaskSuspend(nullptr);
     }
+    if (wantedFieldStrength >= 0) {
+      int strength = wantedFieldStrength;
+      wantedFieldStrength = -1;
+      Serial.printf("reader: radio field strength %d of 63%s\n", strength, readerFieldStrength(strength) ? "" : " (the reader refused)");
+    }
+    if (readerPaused) {  // "reader off" on the serial port: no looks, no radio field (to hear what it adds to the sound)
+      static bool fieldIsOff = false;
+      if (!fieldIsOff) readerFieldOff();
+      fieldIsOff = true;
+      vTaskDelay(pdMS_TO_TICKS(200));
+      if (!readerPaused) fieldIsOff = false;
+      continue;
+    }
     readerPoll();
     if (napping) napBetweenLooks();  // low power: sleep until the next look (see power.h)
-    else vTaskDelay(pdMS_TO_TICKS(50));
+    else vTaskDelay(pdMS_TO_TICKS(readerGapMs));
   }
 }

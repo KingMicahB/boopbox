@@ -38,6 +38,11 @@
 //   say <json>             a command as the phone would send it over Bluetooth (link.h)
 //   quiet                  start / stop printing what the sound decoder says
 //   field pulse | field steady   the reader's radio field off between looks (ticks in earphones) or left on
+//   look <ms>              how often a card resting on the reader is asked whether it is still there
+//   pace <ms>              how often Bluetooth speaks while sound plays (each time is a tick in earphones)
+//   rfpower <1-63>         how strong the reader's radio field is (63 = full; until the next restart)
+//   reader off|on, bt off|on, outputs hold|auto   switch one thing off at a time to hear what
+//                          it adds to the sound (outputs hold = left on when nothing plays)
 
 #include <WiFi.h>
 #include <esp_wifi.h>
@@ -242,13 +247,33 @@ void command(String line) {
   } else if (line == "field pulse" || line == "field steady") {
     fieldPulsed = line == "field pulse";
     Serial.printf("reader: its radio field %s\n", fieldPulsed ? "goes off between looks (the old way)" : "stays on between looks");
+  } else if (line == "reader off" || line == "reader on") {
+    readerPaused = line == "reader off";
+    Serial.printf("reader: %s\n", readerPaused ? "left alone, its radio field off (cards are not noticed until \"reader on\")" : "looking for cards again");
+  } else if (line.startsWith("look ")) {
+    restingGapMs = constrain(line.substring(5).toInt(), 50, 5000);
+    Serial.printf("reader: a card that rests on it is asked every %u ms\n", restingGapMs);
+  } else if (line.startsWith("pace ")) {
+    linkQuietMs = constrain(line.substring(5).toInt(), 50, 4000);
+    linkAdvPace = -1;
+    linkConnPace = -1;
+    Serial.printf("link: while sound plays, Bluetooth speaks every %u ms\n", linkQuietMs);
+  } else if (line.startsWith("rfpower ")) {
+    wantedFieldStrength = constrain(line.substring(8).toInt(), 1, 63);
+  } else if (line == "bt off" || line == "bt on") {
+    if (line == "bt off") linkEnd();
+    else linkBegin();
+    Serial.printf("link: Bluetooth %s\n", linkUp ? "on" : "off");
+  } else if (line == "outputs hold" || line == "outputs auto") {
+    outputsHeld = line == "outputs hold";
+    Serial.printf("sound: the outputs %s\n", outputsHeld ? "stay on when nothing plays" : "go off when nothing plays");
   } else if (line.startsWith("ls")) {
     String path = line.length() > 3 ? line.substring(3) : "/";
     path.trim();
     listFolder(path);
   } else if (line.length()) {
     Serial.println("commands: status | ls [folder] | cp <file> <new file> | rm <path> | card <UID> | card off | play <file> | stop | pause | resume | "
-                   "next | prev | vol <0-33> | hotspot on|off | secret | unpair | nap <min>|now | deep <min>|now | say <json> | quiet | field pulse|steady");
+                   "next | prev | vol <0-33> | hotspot on|off | secret | unpair | nap <min>|now | deep <min>|now | say <json> | quiet | field pulse|steady | look <ms> | pace <ms> | rfpower <1-63> | reader off|on | bt off|on | outputs hold|auto");
   }
 }
 
