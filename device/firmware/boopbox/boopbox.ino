@@ -80,6 +80,7 @@ bool cardFast = false;  // mounted through the SD controller
 const int PIN_CODEC_SDA = 33, PIN_CODEC_SCL = 32;
 const int PIN_I2S_BCK = 27, PIN_I2S_WS = 25, PIN_I2S_DOUT = 26, PIN_I2S_MCLK = 0;
 const int PIN_AMP_ENABLE = 21;
+const int PIN_EARPHONE_SWITCH = 39;  // the kit's earphone socket has a switch on this pin (input only)
 const uint8_t ES8388_ADDR = 0x10;
 // The card reader (PN532, switches "1 0" = I2C) on the ESP32's second I2C port.
 const int PIN_READER_SDA = 18, PIN_READER_SCL = 23;
@@ -162,6 +163,7 @@ void command(String line) {
                       playingCard[0] ? playingCard : "none");
     }
     Serial.printf("volume: %d of 33, limit %d%s\n", settings.volume, volumeLimit(), bedtimeNow() ? " (bedtime)" : "");
+    Serial.printf("earphone socket: its switch reads %d (to find out which reading means \"plugged in\")\n", digitalRead(PIN_EARPHONE_SWITCH));
     Serial.printf("knobs: pins %d%d %d%d (11 = resting), clicks so far: volume %d, song %d\n", digitalRead(KNOB_PINS[0][0]),
                   digitalRead(KNOB_PINS[0][1]), digitalRead(KNOB_PINS[1][0]), digitalRead(KNOB_PINS[1][1]), (int)volumeTurns, (int)songTurns);
     if (clockKnown) Serial.printf("clock: %02d:%02d\n", minutesNow() / 60, minutesNow() % 60);
@@ -309,6 +311,7 @@ void setup() {
   delay(300);
   Serial.println();
   Serial.printf("BoopBox firmware, stage %d (%s)\n", FIRMWARE_VERSION, wakeReason());
+  pinMode(PIN_EARPHONE_SWITCH, INPUT);
   esp_register_freertos_idle_hook_for_cpu(mayDoze, 0);
   esp_register_freertos_idle_hook_for_cpu(mayDoze, 1);
   uint64_t mac = ESP.getEfuseMac();  // the chip's factory address: the same on every start

@@ -44,14 +44,22 @@ bool outputsHeld = false;  // "outputs hold" on the serial port: left on when no
 void soundOutputs(bool on) {
   if (on == outputsOn) return;
   outputsOn = on;
+  // Switching on is done gently, or earphones crack: the stages come on while the sound is
+  // muted and turned right down, get a moment to settle, and only then is the sound let through.
+  // (Off means the output stages only: the converters behind them stay powered, because
+  // powering those up is the loudest crack of all.)
   if (on) {
+    codecWrite(0x19, 0x04);
+    for (uint8_t reg = 0x2E; reg <= 0x31; reg++) codecWrite(reg, 0);
     codecWrite(0x04, 0x3C);  // output stages on
-    codecWrite(0x19, codecLoudness == 0 ? 0x04 : 0x00);  // and heard (unless the volume is at 0)
+    delay(40);
+    for (uint8_t reg = 0x2E; reg <= 0x31; reg++) codecWrite(reg, codecLoudness);
+    codecWrite(0x19, codecLoudness == 0 ? 0x04 : 0x00);  // heard (unless the volume is at 0)
     digitalWrite(PIN_AMP_ENABLE, HIGH);
   } else {
     digitalWrite(PIN_AMP_ENABLE, LOW);
     codecWrite(0x19, 0x04);  // mute first, so switching off makes no click
-    codecWrite(0x04, 0xC0);  // output stages off
+    codecWrite(0x04, 0x00);  // output stages off, converters left on
   }
 }
 
