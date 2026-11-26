@@ -12,6 +12,7 @@ The sketch in `boopbox/` runs on the ESP32 Audio Kit V2.2 wired as in [the wirin
 | A card the box has not got: ask the phone, play from the phone at once, keep the files | `player.h`, `link.h` |
 | Pairing: hold the phone (BoopBox app) on the reader | `reader.h` |
 | Nap when nothing plays, switch off later | `power.h` |
+| Bluetooth headphones: found, remembered, played to, their buttons obeyed | `headphones.h` |
 | What survives a power cut, the clock, bedtime | `settings.h` |
 
 Each file starts with a description of its part; `link.h` lists every message of the phone link,
@@ -42,6 +43,22 @@ While the live view (`device/tools/monitor.ps1`) is open it holds the serial por
   never on together: while the hotspot is open, the phone speaks to the box over Wi-Fi instead
   (`POST /cmd`, same words). Small allocations are sent to the PSRAM as well
   (`heap_caps_malloc_extmem_enable(128)`), which is what leaves 58 KB free with Bluetooth on.
+* **Wired earphones hear everything.** The radio, the processor and the sound chip share one
+  3.3 V rail on this kit, and the earphone output plays what happens on it. What was found by ear:
+  a whine from the processor dozing and waking a thousand times a second (cured: it stays awake
+  while the sound outputs are on); fast ticking from Bluetooth speaking 20 to 50 times a second
+  (now about once a second while sound comes out of earphones, which leaves one faint click a
+  second that software cannot remove); a crack when the outputs came on (cured: they come on
+  muted and turned down). The outputs are off while nothing plays. Through the loudspeaker none
+  of it is heard, and Bluetooth stays brisk. Serial switches for listening tests are listed at
+  the top of `boopbox.ino`.
+* **Bluetooth headphones need the older half of Bluetooth,** about 17 KB that the toolkit gives
+  away at start unless told to keep it, and cannot give back later. The box keeps it only once
+  headphones have been asked for (a saved setting, read before anything starts), so that asking
+  restarts the box once. With them: 38 KB free, 30 KB with them connected, lowest seen 24 KB
+  while playing. After any Wi-Fi use about 21 KB less until the next restart: thin, with
+  headphones. That part of Bluetooth has to be taken down before Bluetooth is switched off
+  (nap, hotspot) and started afresh after, or it comes back as a shell that calls itself up.
 * **The SD card is on the ESP32's SD controller** (one data line), not SPI: card writes went from
   0.67 to about 2.3 MB/s. A card that was once spoken to over SPI stays in SPI mode until its
   power is cut, so after flashing over an older firmware the box says "mounted the slow way"
@@ -63,6 +80,11 @@ box asking for a card it has not got; the swap from Bluetooth to hotspot and bac
 while playing; nap (the processor really sleeps between looks at the reader) and waking; switching
 off and waking by reset.
 
-Not checked yet, because they need a hand or the phone next to the box: turning the knobs,
-waking the switched-off box with knob 2, pairing by tap, the phone's side of the link, and
-playing from the phone while a card is copied.
+Checked since with the phone and by hand (2026-11-26): the knobs; pairing by tap; the phone's
+side of the link (sign-in, next from the phone, renaming the box); a card fetched from the phone
+after the one-time approval on the phone; the earphone socket's switch; Bluetooth headphones
+(Sony WH-1000XM4): set up, found again after a restart and after a nap, a card played through
+them, smooth.
+
+Not checked yet: waking the switched-off box with knob 2; the headphones' buttons; headphones
+together with a card fetch over Wi-Fi (memory is thin then); M4A audiobooks through headphones.
