@@ -1,0 +1,19 @@
+# How the box's 4 MB of flash is shared out. The build picks this file up by itself because it
+# lies next to the sketch.
+#
+# The program gets everything that is not needed for something else: 3.875 MB. The toolkit's
+# largest ready-made layout ("huge_app") gives it 3 MB and keeps 0.9 MB for files, which the box
+# never uses (its files are on the SD card). There is one copy of the program, so no updates
+# over the air: two copies of a 3 MB program do not fit in 4 MB.
+#
+# The settings area (nvs) is where it always was, so the box's name, secret and volume survive
+# the change of layout.
+#
+# The build has to be told the new size (see device/firmware/README.md):
+#   --build-property upload.maximum_size=4063232
+#
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     0x9000,  0x5000,
+otadata,  data, ota,     0xe000,  0x2000,
+app0,     app,  ota_0,   0x10000, 0x3E0000,
+coredump, data, coredump,0x3F0000,0x10000,

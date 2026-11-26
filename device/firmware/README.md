@@ -20,11 +20,20 @@ and `boopbox.ino` every serial command.
 ## Building
 
 ```
-arduino-cli compile --fqbn esp32:esp32:esp32:PSRAM=enabled,PartitionScheme=huge_app --upload -p COM5 device/firmware/boopbox
+arduino-cli compile --fqbn esp32:esp32:esp32:PSRAM=enabled,PartitionScheme=huge_app --build-property upload.maximum_size=4063232 --upload -p COM5 device/firmware/boopbox
 ```
 
-esp32 core 4.0.0 and the library ESP32-audioI2S 4.0.1. The program fills 94% of the 3 MB it may
-use on the kit's 4 MB flash.
+esp32 core 4.0.0 and the library ESP32-audioI2S 4.0.1.
+
+The kit's 4 MB of flash is shared out by `boopbox/partitions.csv`, which the build picks up by
+itself and which gives the program 3.875 MB (the toolkit's own "huge_app" layout gives 3 MB and
+keeps 0.9 MB for files the box never has). `upload.maximum_size` tells the build that size, so
+that it still refuses a program that is too big; without it the build checks against 3 MB. The
+program fills about 74% of it. There is one copy of the program: no updates over the air on a
+4 MB chip.
+
+While the live view (`device/tools/monitor.ps1`) is open it holds the serial port: make the file
+`device/tools/.monitor-pause`, flash, delete the file.
 
 ## Things worth knowing
 
