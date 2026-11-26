@@ -82,6 +82,9 @@ class BoxManager(private val app: BoopBoxApp) {
     /** The box is in reach and has accepted this phone. */
     val connected: StateFlow<Boolean> = link.signedIn
 
+    /** The box's Bluetooth headphones: what they are, whether they are playing, and setting them up. */
+    val headphones = BoxHeadphones(scope) { say(it) }
+
     private val _state = MutableStateFlow<BoxState?>(null)
     val state: StateFlow<BoxState?> = _state.asStateFlow()
 
@@ -148,7 +151,9 @@ class BoxManager(private val app: BoopBoxApp) {
                 })
                 say(boxSettings(app.settings.settings.value))
                 say(buildJsonObject { put("c", "get") })  // its answer carries the box's name
+                headphones.onSignedIn()
             }
+            "hp" -> headphones.onEvent(event)
             "settings" -> {
                 // The box keeps its own name, so a second phone, or this one after pairing again, shows it too.
                 val box = store.box.value

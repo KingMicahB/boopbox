@@ -2,6 +2,7 @@ package com.cardplayer.ui.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cardplayer.MainViewModel
 import com.cardplayer.R
+import com.cardplayer.device.BoxHeadphones
 import com.cardplayer.device.BoxLink
 import com.cardplayer.device.BoxState
 import kotlin.math.roundToInt
@@ -177,10 +179,73 @@ internal fun BoxPanel(viewModel: MainViewModel) {
             }
         }
 
+        if (connected) HeadphonesGroup(box.headphones)
+
         SettingsGroup {
             SettingRow(title = stringResource(R.string.box_pair_again), info = stringResource(R.string.box_pair_again_note), onClick = { box.pairing.value = true })
             SettingRow(title = stringResource(R.string.box_forget), onClick = { box.unpair() })
         }
+    }
+}
+
+/**
+ * The box's Bluetooth headphones: which ones, whether they are playing, and setting them up (the box looks round,
+ * lists what it hears, and one is picked). Shown only for a box that knows about headphones.
+ */
+@Composable
+private fun HeadphonesGroup(headphones: BoxHeadphones) {
+    val state by headphones.state.collectAsStateWithLifecycle()
+    val found by headphones.found.collectAsStateWithLifecycle()
+    val restarting by headphones.restarting.collectAsStateWithLifecycle()
+    var looked by remember { mutableStateOf(false) }
+    val now = state
+    if (now == null && !restarting) return
+
+    SettingsGroup(stringResource(R.string.box_hp_title), info = stringResource(R.string.box_hp_note)) {
+        if (restarting || now == null) {
+            SettingRow(title = stringResource(R.string.box_hp_restarting))
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            return@SettingsGroup
+        }
+        if (now.chosen) {
+            SettingRow(
+                title = now.name.ifBlank { stringResource(R.string.box_hp_unnamed) },
+                note = stringResource(
+                    when {
+                        now.playing -> R.string.box_hp_playing
+                        now.connected -> R.string.box_hp_connected
+                        else -> R.string.box_hp_away
+                    }
+                )
+            )
+        } else {
+            SettingRow(title = stringResource(R.string.box_hp_none), note = stringResource(R.string.box_hp_intro))
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (now.chosen && !now.connected) OutlinedButton(onClick = { headphones.connect() }) { Text(stringResource(R.string.box_hp_connect)) }
+            OutlinedButton(
+                onClick = {
+                    looked = true
+                    headphones.look()
+                },
+                enabled = !now.looking
+            ) { Text(stringResource(if (now.chosen) R.string.box_hp_other else R.string.box_hp_look)) }
+            if (now.chosen) TextButton(onClick = { headphones.forget() }) { Text(stringResource(R.string.box_hp_forget)) }
+        }
+        if (now.looking) {
+            SettingRow(title = stringResource(R.string.box_hp_looking))
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+        for (one in found) {
+            SettingRow(title = one.name.ifBlank { one.address }, note = stringResource(R.string.box_hp_pick), onClick = { headphones.pick(one) })
+        }
+        if (looked && !now.looking && found.isEmpty() && !now.connected) SettingRow(title = stringResource(R.string.box_hp_found_none))
     }
 }
 
