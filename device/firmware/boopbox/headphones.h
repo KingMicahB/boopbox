@@ -54,6 +54,7 @@ volatile bool headphonesPlaying = false;    // the sound goes to them
 volatile bool headphonesLooking = false;
 volatile bool headphonesChanged = true;     // tell the phone (from the loop)
 volatile int headphonesKey = -1;            // a button on the headphones, for the loop to act on
+volatile bool headphonesNameNew = false;    // their name has just been learnt: save it (from the loop)
 uint32_t headphonesRestartMs = 0;           // restart the box at this time (0 = no)
 uint32_t headphonesTryMs = 0;               // when to try connecting next (0 = not waiting to)
 uint8_t headphonesTries = 0;
@@ -240,8 +241,14 @@ void headphoneNearby(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param) 
     esp_bt_pin_code_t pin = {'0', '0', '0', '0'};
     esp_bt_gap_pin_reply(param->pin_req.bda, true, 4, pin);
   } else if (event == ESP_BT_GAP_AUTH_CMPL_EVT) {
-    Serial.printf("headphones: pairing with \"%s\" %s\n", (const char *)param->auth_cmpl.device_name,
-                  param->auth_cmpl.stat == ESP_BT_STATUS_SUCCESS ? "done" : "FAILED");
+    bool ok = param->auth_cmpl.stat == ESP_BT_STATUS_SUCCESS;
+    Serial.printf("headphones: pairing with \"%s\" %s\n", (const char *)param->auth_cmpl.device_name, ok ? "done" : "FAILED");
+    // The box's own headphones, picked without a name (from the serial port, or they gave none
+    // while looking): they say it now.
+    if (ok && headphonesChosen && !headphonesName[0] && param->auth_cmpl.device_name[0] && memcmp(param->auth_cmpl.bda, headphonesAddress, 6) == 0) {
+      strlcpy(headphonesName, (const char *)param->auth_cmpl.device_name, sizeof headphonesName);
+      headphonesNameNew = true;
+    }
   }
 }
 
@@ -437,7 +444,14 @@ void serviceHeadphones() {
     headphonesLoaded = true;
     headphonesChosen = prefs.getBytes("hpAddr", headphonesAddress, 6) == 6;
     if (headphonesChosen && prefs.isKey("hpName")) prefs.getString("hpName", headphonesName, sizeof headphonesName);
-    if (headphonesKept) Serial.printf("headphones: %s\n", headphonesChosen ? headphonesName : "none chosen yet");
+    if (headphonesKept) {
+      Serial.printf("headphones: %s\n", !headphonesChosen ? "none chosen yet" : headphonesName[0] ? headphonesName : headphoneAddressText(headphonesAddress).c_str());
+    }
+  }
+  if (headphonesNameNew) {
+    headphonesNameNew = false;
+    headphonesSave();
+    headphonesChanged = true;
   }
   if (headphonesRestartMs && (int32_t)(millis() - headphonesRestartMs) >= 0) {
     settingsSave();
