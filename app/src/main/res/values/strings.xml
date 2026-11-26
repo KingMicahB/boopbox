@@ -591,6 +591,20 @@
     <string name="editor_send_file">Send %1$s</string>
     <string name="editor_send_boop">Send .boop</string>
     <string name="editor_save_boop">Save .boop</string>
+    <!-- ==== The BoopBox speaker box (device/BoxSend.kt) ==== -->
+    <string name="editor_send_box">Send to the speaker box</string>
+    <string name="editor_send_box_note">Copies this card\'s songs onto a BoopBox speaker box, so tapping the card on the box plays them without the phone. Put the phone on the same Wi-Fi as the box, or on the box\'s own Wi-Fi (BoopBox-XXXX), first. Only songs and audiobooks stored on this phone can go.</string>
+    <string name="msg_box_sending">Sending \"%1$s\" to the speaker box…</string>
+    <string name="msg_box_sent">\"%1$s\" is on %2$s. Tap the card on the box to play it.</string>
+    <string name="msg_box_failed">Couldn\'t send to the speaker box: %1$s</string>
+    <string name="msg_box_not_nfc">this card isn\'t on a real NFC card yet</string>
+    <string name="msg_box_nothing">this card has no songs stored on the phone (links, podcasts and other apps can\'t go on the box)</string>
+    <string name="msg_box_bad_type">the box can\'t play \"%1$s\" (it plays MP3, M4A, M4B, AAC, FLAC, OGG, Opus and WAV)</string>
+    <string name="msg_box_no_wifi">the phone isn\'t on Wi-Fi. Join the box\'s Wi-Fi (BoopBox-XXXX), or the Wi-Fi the box is on</string>
+    <string name="msg_box_not_found">no box answered. Is it switched on, and is the phone on its Wi-Fi (BoopBox-XXXX) or on the same Wi-Fi as the box?</string>
+    <string name="msg_box_no_sd">the box has no SD card in it</string>
+    <string name="msg_box_refused">the box said \"%1$s\"</string>
+    <string name="msg_box_lost">the connection to the box dropped. Try again</string>
     <string name="boop_share_text">A BoopBox card. Open the file with BoopBox and hold a blank card to the phone.</string>
 
     <!-- Card editor: write-to-tag dialogs -->

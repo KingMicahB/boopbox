@@ -265,6 +265,7 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
 
     // Export as a .boop: "Save" packs it first, then asks where to put it.
     val boopBusy by viewModel.boopBusy.collectAsStateWithLifecycle()
+    val boxProgress by viewModel.boxProgress.collectAsStateWithLifecycle()
     var boopToSave by remember { mutableStateOf<java.io.File?>(null) }
     val boopSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { target ->
         val file = boopToSave
@@ -1782,8 +1783,16 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                         },
                         control = if (plus) null else { { PlusBadge() } }
                     )
+                    // The BoopBox speaker box: the card's songs go onto its SD card, and the real card plays them there.
+                    SettingRow(
+                        title = stringResource(R.string.editor_send_box),
+                        info = stringResource(R.string.editor_send_box_note),
+                        enabled = boxProgress == null,
+                        onClick = { buildCardOrComplain()?.let { viewModel.sendToBox(it) } }
+                    )
                 }
                 if (boopBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                boxProgress?.let { sent -> LinearProgressIndicator(progress = { sent }, modifier = Modifier.fillMaxWidth()) }
             }
             tagAndShareSection()
 

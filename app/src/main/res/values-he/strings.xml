@@ -613,6 +613,19 @@
     <string name="editor_send_file">שליחת %1$s</string>
     <string name="editor_send_boop">שליחת &#x200E;.boop</string>
     <string name="editor_save_boop">שמירת &#x200E;.boop</string>
+    <string name="editor_send_box">שליחה לקופסת הרמקול</string>
+    <string name="editor_send_box_note">מעתיק את השירים של הכרטיס לקופסת הרמקול של BoopBox, כך שהצמדת הכרטיס לקופסה מנגנת אותם בלי הטלפון. קודם חברו את הטלפון לאותה רשת Wi-Fi של הקופסה, או לרשת של הקופסה עצמה (BoopBox-XXXX). רק שירים וספרי שמע ששמורים בטלפון הזה יכולים לעבור.</string>
+    <string name="msg_box_sending">שולח את \"%1$s\" לקופסת הרמקול…</string>
+    <string name="msg_box_sent">\"%1$s\" נמצא ב-%2$s. הצמידו את הכרטיס לקופסה כדי לנגן.</string>
+    <string name="msg_box_failed">השליחה לקופסת הרמקול נכשלה: %1$s</string>
+    <string name="msg_box_not_nfc">הכרטיס הזה עדיין לא נמצא על כרטיס NFC אמיתי</string>
+    <string name="msg_box_nothing">לכרטיס הזה אין שירים ששמורים בטלפון (קישורים, פודקאסטים ואפליקציות אחרות לא יכולים לעבור לקופסה)</string>
+    <string name="msg_box_bad_type">הקופסה לא יכולה לנגן את \"%1$s\" (היא מנגנת MP3, M4A, M4B, AAC, FLAC, OGG, Opus ו-WAV)</string>
+    <string name="msg_box_no_wifi">הטלפון לא מחובר ל-Wi-Fi. התחברו לרשת של הקופסה (BoopBox-XXXX), או לרשת שהקופסה מחוברת אליה</string>
+    <string name="msg_box_not_found">אף קופסה לא ענתה. האם היא דולקת, והאם הטלפון מחובר לרשת שלה (BoopBox-XXXX) או לאותה רשת Wi-Fi?</string>
+    <string name="msg_box_no_sd">אין כרטיס SD בקופסה</string>
+    <string name="msg_box_refused">הקופסה ענתה \"%1$s\"</string>
+    <string name="msg_box_lost">החיבור לקופסה נותק. נסו שוב</string>
     <string name="boop_share_text">כרטיס BoopBox. פתחו את הקובץ עם BoopBox והצמידו כרטיס ריק לטלפון.</string>
 
     <!-- Card editor: write-to-tag dialogs -->
