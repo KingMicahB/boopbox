@@ -37,6 +37,7 @@
 //   nap <minutes> | deep <minutes>   when to nap / switch off (0 = never); "nap now", "deep now"
 //   say <json>             a command as the phone would send it over Bluetooth (link.h)
 //   quiet                  start / stop printing what the sound decoder says
+//   field pulse | field steady   the reader's radio field off between looks (ticks in earphones) or left on
 
 #include <WiFi.h>
 #include <esp_wifi.h>
@@ -125,6 +126,7 @@ void command(String line) {
   line.trim();
   noteActivity();
   if (line == "status") {
+    Serial.printf("name: %s%s\n", settings.name[0] ? settings.name : apName.c_str(), settings.name[0] ? "" : " (none given in the app)");
     Serial.printf("sd: %s, %u MB free\n", !sdOk ? "none" : cardFast ? "ok" : "ok, the slow way (SPI)", (unsigned)sdFreeMb);
     Serial.printf("reader: %s, card on it: %s, last card: %s\n", readerFound ? "ok" : "NO ANSWER",
                   cardOnReader[0] ? cardOnReader : "none", lastCard[0] ? lastCard : "none");
@@ -237,13 +239,16 @@ void command(String line) {
   } else if (line == "quiet") {
     audioChatty = !audioChatty;
     Serial.printf("decoder messages %s\n", audioChatty ? "on" : "off");
+  } else if (line == "field pulse" || line == "field steady") {
+    fieldPulsed = line == "field pulse";
+    Serial.printf("reader: its radio field %s\n", fieldPulsed ? "goes off between looks (the old way)" : "stays on between looks");
   } else if (line.startsWith("ls")) {
     String path = line.length() > 3 ? line.substring(3) : "/";
     path.trim();
     listFolder(path);
   } else if (line.length()) {
     Serial.println("commands: status | ls [folder] | cp <file> <new file> | rm <path> | card <UID> | card off | play <file> | stop | pause | resume | "
-                   "next | prev | vol <0-33> | hotspot on|off | secret | unpair | nap <min>|now | deep <min>|now | say <json> | quiet");
+                   "next | prev | vol <0-33> | hotspot on|off | secret | unpair | nap <min>|now | deep <min>|now | say <json> | quiet | field pulse|steady");
   }
 }
 
@@ -263,6 +268,9 @@ void setup() {
   // stacks, task stacks and the sound output must have; everything else can live in the 4 MB of
   // PSRAM. By default only pieces of 4 KB and more go there: send the small ones there too.
   heap_caps_malloc_extmem_enable(128);
+  // Twice the receive buffers for the Wi-Fi radio (8, not the 4 this library picks to save
+  // memory): about 6 KB, for songs arriving from the phone. Has to be said before Wi-Fi first starts.
+  WiFi.useStaticBuffers(true);
   printHeap("at start");
   settingsLoad();
   sdOk = mountCard();

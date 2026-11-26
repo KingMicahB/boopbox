@@ -31,8 +31,27 @@ bool codecBegin(uint8_t volume) {
   return ok;
 }
 
+// The outputs (earphone socket and amplifier) are switched off while nothing plays. Left on,
+// wired earphones let every small disturbance on the board through as ticking and hiss.
+bool outputsOn = true;
+
+void soundOutputs(bool on) {
+  if (on == outputsOn) return;
+  outputsOn = on;
+  if (on) {
+    codecWrite(0x04, 0x3C);  // output stages on
+    codecWrite(0x19, 0x00);  // and heard
+    digitalWrite(PIN_AMP_ENABLE, HIGH);
+  } else {
+    digitalWrite(PIN_AMP_ENABLE, LOW);
+    codecWrite(0x19, 0x04);  // mute first, so switching off makes no click
+    codecWrite(0x04, 0xC0);  // output stages off
+  }
+}
+
 // Amplifier and sound chip off (for the low power modes) and back on.
 void soundPower(bool on) {
+  outputsOn = on;
   if (on) {
     codecBegin(settings.volume);
     digitalWrite(PIN_AMP_ENABLE, HIGH);

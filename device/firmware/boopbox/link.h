@@ -13,9 +13,9 @@
 //
 // Phone to box ("id" is optional and comes back in the answer):
 //   {"c":"time","epoch":1795651200,"tz":120}          the time, and minutes east of UTC
-//   {"c":"get"}                                         -> {"e":"settings",...}
+//   {"c":"get"}                                         -> {"e":"settings",...,"name":"Kids' room"}
 //   {"c":"set","maxVol":24,"bedOn":1,"bedStart":1140,"bedEnd":420,"bedVol":14,"bedSleep":30,
-//             "napAfter":5,"deepAfter":120}             any of these
+//             "napAfter":5,"deepAfter":120,"name":"Kids' room"}   any of these ("name":"" = no name)
 //   {"c":"state"}                                       -> {"e":"state",...}
 //   {"c":"play"} {"c":"pause"} {"c":"next"} {"c":"prev"} {"c":"stop"}
 //   {"c":"vol","v":12}   {"c":"seek","by":-10}   {"c":"sleep","min":20}   (0 = no sleep timer)
@@ -122,7 +122,7 @@ String settingsJson() {
   return String("{\"e\":\"settings\",\"maxVol\":") + settings.maxVolume + ",\"bedOn\":" + (settings.bedOn ? 1 : 0) +
          ",\"bedStart\":" + settings.bedStart + ",\"bedEnd\":" + settings.bedEnd + ",\"bedVol\":" + settings.bedVolume +
          ",\"bedSleep\":" + settings.bedSleepMin + ",\"napAfter\":" + settings.napAfterMin + ",\"deepAfter\":" +
-         settings.deepAfterMin + ",\"clock\":" + (clockKnown ? minutesNow() : -1) + ",\"sdFreeMB\":" + String(sdFreeMb) + "}";
+         settings.deepAfterMin + ",\"name\":\"" + jsonEscape(settings.name) + "\",\"clock\":" + (clockKnown ? minutesNow() : -1) + ",\"sdFreeMB\":" + String(sdFreeMb) + "}";
 }
 
 // ---------------------------------------------------------------- what the phone says
@@ -190,6 +190,10 @@ void linkHandle(const String &m) {
     settings.bedSleepMin = constrain(jsonNum(m, "bedSleep", settings.bedSleepMin), 0, 600);
     settings.napAfterMin = constrain(jsonNum(m, "napAfter", settings.napAfterMin), 0, 600);
     settings.deepAfterMin = constrain(jsonNum(m, "deepAfter", settings.deepAfterMin), 0, 6000);
+    if (jsonHas(m, "name")) {
+      settingsSetName(jsonStr(m, "name"));
+      Serial.printf("name: \"%s\"\n", settings.name);
+    }
     settingsChanged();
     if (settings.volume > volumeLimit()) setVolume(volumeLimit());
     linkReply(m, true, "");

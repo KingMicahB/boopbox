@@ -379,8 +379,20 @@ void playerTask(void *) {
   }
 }
 
-// Once a second from the main loop: the sleep timer and the volume limit (bedtime may have begun).
+// From the main loop: the outputs go off a moment after the sound stops and on as it starts,
+// and once a second the sleep timer and the volume limit (bedtime may have begun).
 void servicePlayer() {
+  static uint32_t quietSinceMs = 0;
+  if (!napping) {
+    if (trackLoaded && !trackPaused) {
+      quietSinceMs = 0;
+      soundOutputs(true);
+    } else if (!quietSinceMs) {
+      quietSinceMs = millis() | 1;
+    } else if (millis() - quietSinceMs > 1500) {
+      soundOutputs(false);
+    }
+  }
   static uint32_t lastMs = 0;
   if (millis() - lastMs < 1000) return;
   lastMs = millis();

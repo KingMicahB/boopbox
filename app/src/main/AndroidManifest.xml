@@ -21,6 +21,7 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature android:name="android.hardware.nfc" android:required="true" />
     <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
@@ -204,6 +205,16 @@
             android:name=".device.BoxService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <!-- Starts the link to a paired speaker box again after the phone restarts or the app is updated. -->
+        <receiver
+            android:name=".device.BoxBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- tools/cardpush.py pokes this over adb after pushing a card. DUMP: only the adb shell holds it. -->
         <receiver

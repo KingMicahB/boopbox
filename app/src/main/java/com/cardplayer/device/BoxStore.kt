@@ -22,9 +22,15 @@ data class PairedBox(
     /** The box's secret, as hex: proves this phone to the box over Bluetooth, and the box's hotspot password is made from it. */
     val secretHex: String,
     /** The box's Bluetooth address ("B4:BF:E9:DD:C7:DA"). */
-    val bluetoothAddress: String
+    val bluetoothAddress: String,
+    /** The name the grown-up gave the box ("" = none). The box keeps it and says it at every sign-in. */
+    val label: String = ""
 ) {
-    val name: String get() = "BoopBox-$id"
+    /** What the box calls itself over Bluetooth and as a Wi-Fi hotspot: never changes. */
+    val ownName: String get() = "BoopBox-$id"
+
+    /** What to call the box on screen. */
+    val name: String get() = label.ifBlank { ownName }
 
     private val secret: ByteArray get() = hex(secretHex)
 

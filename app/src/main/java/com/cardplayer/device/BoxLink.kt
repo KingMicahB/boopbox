@@ -116,7 +116,12 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
      */
     fun open(paired: PairedBox, now: Boolean = false): Boolean {
         if (!hasPermission(context)) return false
-        if (box == paired && gatt != null && (_connected.value || !now)) return true
+        // (A box that has only been given another name is still the same box: keep its connection.)
+        val same = box?.let { it.bluetoothAddress == paired.bluetoothAddress && it.secretHex == paired.secretHex } == true
+        if (same && gatt != null && (_connected.value || !now)) {
+            box = paired
+            return true
+        }
         close()
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return false
         if (!adapter.isEnabled) return false

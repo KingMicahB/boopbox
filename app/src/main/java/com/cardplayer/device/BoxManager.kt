@@ -143,6 +143,13 @@ class BoxManager(private val app: BoopBoxApp) {
                     put("tz", TimeZone.getDefault().getOffset(now) / 60_000)
                 })
                 say(boxSettings(app.settings.settings.value))
+                say(buildJsonObject { put("c", "get") })  // its answer carries the box's name
+            }
+            "settings" -> {
+                // The box keeps its own name, so a second phone, or this one after pairing again, shows it too.
+                val box = store.box.value
+                val name = event.str("name")
+                if (box != null && name != null && name != box.label) store.save(box.copy(label = name))
             }
             "state" -> _state.value = parseState(event)
             "card" -> event.str("uid")?.let { uid -> scope.launch { onCardAsked(uid) } }
@@ -221,6 +228,20 @@ class BoxManager(private val app: BoopBoxApp) {
     fun seekBy(seconds: Int) = command("seek") { put("by", seconds) }
     /** Starts a sleep timer of [minutes] on the box (0 = none). */
     fun sleepIn(minutes: Int) = command("sleep") { put("min", minutes) }
+
+    /**
+     * Gives the box a name of the grown-up's choosing ("" = back to its own, "BoopBox-C7D8"). The box keeps it;
+     * what it made of the name (it may have had to shorten it) comes back and is what the app then shows.
+     */
+    fun rename(name: String) {
+        scope.launch {
+            val sent = say(buildJsonObject {
+                put("c", "set")
+                put("name", name.trim())
+            }) && say(buildJsonObject { put("c", "get") })
+            if (!sent) _notices.tryEmit(app.getString(R.string.msg_box_failed, app.getString(R.string.msg_box_not_found)) to true)
+        }
+    }
 
     // ---------------------------------------------------------------- sending cards
 

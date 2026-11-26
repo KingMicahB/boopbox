@@ -13,6 +13,15 @@ Each step is either a number (seconds to listen and print) or a line to send. `-
 the box first. A steps file has one step per line, which is the way to send JSON (`say {"c":"hi"}`)
 without fighting the shell's quoting. Only one program can hold COM5 at a time.
 
+## `monitor.ps1`: a live view of the serial port
+
+```
+powershell -File device/tools/monitor.ps1
+```
+
+Prints what the box says as it says it, starting with a `status`. Type a command and press Enter
+to send it (what is typed shows once Enter is pressed). Ctrl-C ends it and frees COM5.
+
 ## `BoxBle.cs`: the phone link over Bluetooth, without a phone
 
 A console program that connects to the box's Bluetooth service, sends lines and prints what

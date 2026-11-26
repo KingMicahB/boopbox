@@ -637,6 +637,10 @@
     <string name="box_sleep_off">Off</string>
     <string name="box_sleep_left">Stops in %1$d min</string>
     <string name="box_sleep_minutes">%1$d min</string>
+    <string name="box_name">Name</string>
+    <string name="box_name_away">The box has to be in reach to change its name</string>
+    <string name="box_name_title">Name this box</string>
+    <string name="box_name_hint">For example: Kids\' room. Leave it empty to call the box %1$s.</string>
     <string name="box_pair_again">Pair again</string>
     <string name="box_pair_again_note">For a new box, or after the box was reset. The box\'s volume limit and bedtime follow this phone\'s own settings (Playback, Bedtime &amp; sleep).</string>
     <string name="box_forget">Forget this box</string>

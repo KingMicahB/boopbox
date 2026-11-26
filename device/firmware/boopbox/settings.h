@@ -15,6 +15,9 @@ struct Settings {
   uint8_t secret[16] = {0};
   bool haveSecret = false;
   bool paired = false;      // some phone has been given the secret
+  // The name the grown-up gave the box in the app ("" = none: it goes by "BoopBox-C7D8"). It is
+  // only what the app shows: over Bluetooth and as a hotspot the box keeps its own name.
+  char name[41] = "";
 } settings;
 
 Preferences prefs;
@@ -32,6 +35,7 @@ void settingsLoad() {
   settings.napAfterMin = prefs.getUShort("napAfter", settings.napAfterMin);
   settings.deepAfterMin = prefs.getUShort("deepAfter", settings.deepAfterMin);
   settings.paired = prefs.getBool("paired", false);
+  if (prefs.isKey("name")) prefs.getString("name", settings.name, sizeof settings.name);
   settings.haveSecret = prefs.getBytes("secret", settings.secret, sizeof settings.secret) == sizeof settings.secret;
 }
 
@@ -46,7 +50,24 @@ void settingsSave() {
   prefs.putUShort("napAfter", settings.napAfterMin);
   prefs.putUShort("deepAfter", settings.deepAfterMin);
   prefs.putBool("paired", settings.paired);
+  prefs.putString("name", settings.name);
   settingsDirtyMs = 0;
+}
+
+// Takes the name the grown-up typed: no line breaks or other control characters, no spaces at
+// the ends, and no longer than fits (40 bytes; a letter that would be cut in half is left out).
+void settingsSetName(const String &wanted) {
+  String clean;
+  for (char c : wanted) {
+    if ((uint8_t)c >= 0x20 && c != 0x7F) clean += c;
+  }
+  clean.trim();
+  size_t n = min((size_t)clean.length(), sizeof settings.name - 1);
+  if (n < clean.length()) {
+    while (n > 0 && ((uint8_t)clean[n] & 0xC0) == 0x80) n--;  // not in the middle of a UTF-8 letter
+  }
+  memcpy(settings.name, clean.c_str(), n);
+  settings.name[n] = 0;
 }
 
 // Saved a few seconds after the last change, so a turn of the volume knob is one write, not thirty.

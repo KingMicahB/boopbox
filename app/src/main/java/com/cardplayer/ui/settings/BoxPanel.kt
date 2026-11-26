@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +51,7 @@ internal fun BoxPanel(viewModel: MainViewModel) {
         allowed = BoxLink.hasPermission(context)
         if (allowed) box.retry()
     }
+    var renaming by remember { mutableStateOf(false) }
     // Pairing mode switches the app's own card reading off: never leave it on by walking away from this page.
     DisposableEffect(Unit) { onDispose { box.pairing.value = false } }
 
@@ -87,6 +90,37 @@ internal fun BoxPanel(viewModel: MainViewModel) {
             }
             SettingRow(title = status)
             sending?.let { LinearProgressIndicator(progress = { it.progress }, modifier = Modifier.fillMaxWidth()) }
+            // The box keeps its name itself, so it has to be there to be told a new one.
+            SettingRow(
+                title = stringResource(R.string.box_name),
+                note = if (connected) current.name else stringResource(R.string.box_name_away),
+                enabled = connected,
+                onClick = { renaming = true }
+            )
+        }
+        if (renaming) {
+            var typed by remember { mutableStateOf(current.label) }
+            AlertDialog(
+                onDismissRequest = { renaming = false },
+                title = { Text(stringResource(R.string.box_name_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = typed, onValueChange = { typed = it.take(40) }, singleLine = true)
+                        Text(
+                            stringResource(R.string.box_name_hint, current.ownName),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        box.rename(typed)
+                        renaming = false
+                    }) { Text(stringResource(R.string.common_save)) }
+                },
+                dismissButton = { TextButton(onClick = { renaming = false }) { Text(stringResource(R.string.common_cancel)) } }
+            )
         }
 
         val now = state

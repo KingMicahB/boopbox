@@ -658,6 +658,10 @@
     <string name="box_sleep_off">כבוי</string>
     <string name="box_sleep_left">נעצר בעוד %1$d דק\'</string>
     <string name="box_sleep_minutes">%1$d דק\'</string>
+    <string name="box_name">שם</string>
+    <string name="box_name_away">כדי לשנות את השם הקופסה צריכה להיות בטווח</string>
+    <string name="box_name_title">שם לקופסה</string>
+    <string name="box_name_hint">למשל: חדר הילדים. השאירו ריק כדי לקרוא לקופסה %1$s.</string>
     <string name="box_pair_again">צימוד מחדש</string>
     <string name="box_pair_again_note">לקופסה חדשה, או אחרי שהקופסה אופסה. מגבלת העוצמה ושעת השינה של הקופסה עוקבות אחרי ההגדרות של הטלפון הזה (ניגון, שעת שינה).</string>
     <string name="box_forget">שכח את הקופסה הזו</string>

@@ -203,6 +203,8 @@ void cardChanged(const char *uid) {
   if (uid[0]) noteActivity();
 }
 
+bool fieldPulsed = false;  // "field pulse" on the serial port: the old way, to hear the difference
+
 // One look at the reader, acting on what changed. False = the reader did not answer at all.
 void readerPoll() {
   static uint8_t misses = 0;
@@ -214,7 +216,10 @@ void readerPoll() {
     bool phone = pairWithPhone() || (len == 4 && raw[0] == 0x08);
     if (phone) present = false;
   }
-  readerFieldOff();
+  // The reader's radio field stays on between looks while the box is awake. Switching it off
+  // and on eight times a second is a pulse of current each time, and wired earphones play it:
+  // a fast ticking. Only the nap, with seconds between looks, switches it off to save power.
+  if (napping || fieldPulsed) readerFieldOff();
   if (simulatedCard) return;
   if (present) {
     misses = 0;

@@ -30,7 +30,7 @@ class BoxWifi(private val context: Context) {
         if (Build.VERSION.SDK_INT < 29) return null
         leave()
         val specifier = WifiNetworkSpecifier.Builder()
-            .setSsid(box.name)
+            .setSsid(box.ownName)
             .setBssid(MacAddress.fromString(box.hotspotAddress))
             .setWpa2Passphrase(box.hotspotPassword)
             .build()
