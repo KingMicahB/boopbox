@@ -197,6 +197,14 @@ void headphoneNews(esp_a2d_cb_event_t event, esp_a2d_cb_param_t *param) {
 // ---------------------------------------------------------------- start, connect, let go
 
 bool headphonesStart() {
+  // Bluetooth is switched off and on again by the nap and by the hotspot, and comes back
+  // without this part: ask it, don't trust what was true before.
+  esp_a2d_profile_status_t now = {};
+  if (headphonesStarted && (!linkUp || esp_a2d_get_profile_status(&now) != ESP_OK || !now.a2d_src_inited)) {
+    headphonesStarted = false;
+    headphonesConnected = false;
+    headphonesPlaying = false;
+  }
   if (headphonesStarted) return true;
   if (!linkUp) {
     Serial.println("headphones: Bluetooth is off (the hotspot is open, or the box naps)");
