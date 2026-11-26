@@ -41,6 +41,9 @@
 //   look <ms>              how often a card resting on the reader is asked whether it is still there
 //   pace <ms>              how often Bluetooth speaks while sound plays (each time is a tick in earphones)
 //   rfpower <1-63>         how strong the reader's radio field is (63 = full; until the next restart)
+//   steady on|off|auto     the processor stays awake instead of dozing between jobs (an even current,
+//                          no whine in earphones); auto = while the sound outputs are on
+//   amp off|on             the loudspeaker amplifier alone (the earphone socket stays as it is)
 //   reader off|on, bt off|on, outputs hold|auto   switch one thing off at a time to hear what
 //                          it adds to the sound (outputs hold = left on when nothing plays)
 
@@ -60,6 +63,7 @@
 #include <esp_mac.h>
 #include <driver/uart.h>
 #include <driver/gpio.h>
+#include <esp_freertos_hooks.h>
 #include <vector>
 #include <algorithm>
 
@@ -97,6 +101,20 @@ bool readerFound = false;
 volatile bool napping = false;
 WebServer server(80);  // the file server, reachable only while the hotspot is open (http.h)
 TaskHandle_t playerTaskHandle = nullptr, readerTaskHandle = nullptr, knobTaskHandle = nullptr;
+
+// The processor dozes whenever it has nothing to do and is woken a thousand times a second
+// (the knobs, the player, the system's own clock). Dozing and waking is a current that goes up
+// and down a thousand times a second, and the earphone output plays that as a whine. So while
+// the sound outputs are on the processor does not doze: it draws more, but evenly. With the
+// outputs off (nothing playing, and the nap) it dozes as before.
+volatile int8_t steadyMode = -1;  // -1 = as said above; "steady on|off|auto" on the serial port: 1 = always awake, 0 = always dozing
+extern bool outputsOn;            // codec.h
+
+// Asked by the system each time a processor core has nothing to do: true = doze until the next
+// interruption, false = ask again at once (stay awake).
+bool mayDoze() {
+  return steadyMode == 0 || (steadyMode < 0 && !outputsOn);
+}
 
 // Free memory in the chip itself (the Bluetooth and Wi-Fi stacks can only use that kind), for the log.
 void printHeap(const char *when) {
@@ -264,6 +282,13 @@ void command(String line) {
     if (line == "bt off") linkEnd();
     else linkBegin();
     Serial.printf("link: Bluetooth %s\n", linkUp ? "on" : "off");
+  } else if (line == "steady on" || line == "steady off" || line == "steady auto") {
+    steadyMode = line == "steady on" ? 1 : line == "steady off" ? 0 : -1;
+    Serial.printf("power: the processor %s\n", steadyMode == 1 ? "always stays awake (even current)" : steadyMode == 0 ? "always dozes between jobs (whines in earphones)"
+                                                                                                    : "stays awake while the sound outputs are on");
+  } else if (line == "amp off" || line == "amp on") {
+    digitalWrite(PIN_AMP_ENABLE, line == "amp on" ? HIGH : LOW);
+    Serial.printf("sound: the loudspeaker amplifier is %s (until the sound next starts or stops)\n", line == "amp on" ? "on" : "off");
   } else if (line == "outputs hold" || line == "outputs auto") {
     outputsHeld = line == "outputs hold";
     Serial.printf("sound: the outputs %s\n", outputsHeld ? "stay on when nothing plays" : "go off when nothing plays");
@@ -273,7 +298,7 @@ void command(String line) {
     listFolder(path);
   } else if (line.length()) {
     Serial.println("commands: status | ls [folder] | cp <file> <new file> | rm <path> | card <UID> | card off | play <file> | stop | pause | resume | "
-                   "next | prev | vol <0-33> | hotspot on|off | secret | unpair | nap <min>|now | deep <min>|now | say <json> | quiet | field pulse|steady | look <ms> | pace <ms> | rfpower <1-63> | reader off|on | bt off|on | outputs hold|auto");
+                   "next | prev | vol <0-33> | hotspot on|off | secret | unpair | nap <min>|now | deep <min>|now | say <json> | quiet | field pulse|steady | look <ms> | pace <ms> | rfpower <1-63> | reader off|on | bt off|on | amp off|on | steady on|off|auto | outputs hold|auto");
   }
 }
 
@@ -284,6 +309,8 @@ void setup() {
   delay(300);
   Serial.println();
   Serial.printf("BoopBox firmware, stage %d (%s)\n", FIRMWARE_VERSION, wakeReason());
+  esp_register_freertos_idle_hook_for_cpu(mayDoze, 0);
+  esp_register_freertos_idle_hook_for_cpu(mayDoze, 1);
   uint64_t mac = ESP.getEfuseMac();  // the chip's factory address: the same on every start
   char id[5];
   snprintf(id, sizeof id, "%02X%02X", (uint8_t)(mac >> 32), (uint8_t)(mac >> 40));
