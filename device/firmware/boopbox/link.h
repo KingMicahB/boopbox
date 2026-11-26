@@ -166,6 +166,10 @@ void linkHandle(const String &m) {
     Serial.println("link: phone connected");
     linkSend(String("{\"e\":\"auth\",\"ok\":1,\"mac\":\"") + toHex(mine, sizeof mine) + "\"}");
     linkSendState();
+    // A card may have been put on before the phone was there (it is what woke the box, say): ask now.
+    if (cardOnReader[0] && sdOk && !CARD.exists(String("/cards/") + cardOnReader + "/card.json")) {
+      linkSendCard(cardOnReader, CARD.exists(String("/cards/") + cardOnReader));
+    }
     return;
   }
   if (!linkAuthed) return linkReply(m, false, "not signed in");

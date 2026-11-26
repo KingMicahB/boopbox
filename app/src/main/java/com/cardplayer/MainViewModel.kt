@@ -17,7 +17,7 @@ import com.cardplayer.data.BoopFile
 import com.cardplayer.data.Card
 import com.cardplayer.data.SavedPosition
 import com.cardplayer.data.SharedMedia
-import com.cardplayer.device.BoxSend
+import com.cardplayer.device.BoxManager
 import com.cardplayer.nfc.CardTag
 import com.cardplayer.playback.NowPlaying
 import com.cardplayer.link.SharedLink
@@ -165,6 +165,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val _notices = MutableSharedFlow<Notice>(extraBufferCapacity = 8)
+
+    init {
+        // What the speaker box side has to say (paired, a card sent, a card that could not be sent).
+        viewModelScope.launch { app.box.notices.collect { (text, error) -> _notices.tryEmit(Notice(text, error)) } }
+    }
 
     /** Everything worth flashing on the player: our own notices, computer pushes, player errors and hints. */
     val notices: Flow<Notice> = merge(
@@ -625,21 +630,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** How far a card is on its way to the speaker box, 0..1; null = nothing is being sent. */
     val boxProgress: StateFlow<Float?> = _boxProgress.asStateFlow()
 
-    /** Copies [card]'s songs to the BoopBox speaker box on the phone's Wi-Fi (see [BoxSend]). */
+    /** The BoopBox speaker box this phone is paired with (see [BoxManager]). */
+    val box: BoxManager get() = app.box
+
+    /** Copies [card]'s songs to the paired speaker box now (the box also asks for a card by itself when it is tapped on it). */
     fun sendToBox(card: Card) {
         if (_boxProgress.value != null) return
         _boxProgress.value = 0f
-        val name = card.displayName(app)
-        _notices.tryEmit(Notice(app.getString(R.string.msg_box_sending, name)))
+        _notices.tryEmit(Notice(app.getString(R.string.msg_box_sending, card.displayName(app))))
         viewModelScope.launch {
+            val progress = launch { app.box.sending.collect { _boxProgress.value = it?.progress ?: 0f } }
             try {
-                val box = withContext(Dispatchers.IO) { BoxSend.send(app, card) { _boxProgress.value = it } }
-                _notices.tryEmit(Notice(app.getString(R.string.msg_box_sent, name, box)))
+                app.box.sendCard(card)  // says so itself when it is done
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _notices.tryEmit(Notice(app.getString(R.string.msg_box_failed, errorText(e)), error = true))
             } finally {
+                progress.cancel()
                 _boxProgress.value = null
             }
         }

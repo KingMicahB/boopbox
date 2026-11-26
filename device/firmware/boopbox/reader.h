@@ -5,9 +5,10 @@
 // card emulation"). The box selects the app by its ID, then hands over its name and its secret:
 //   box    00 A4 04 00 07 F0 42 4F 4F 50 42 58 00         select "BOOPBX"
 //   phone  "BOOP" 01 .. 90 00
-//   box    80 10 00 00 14 <box id, 4 letters> <secret, 16 bytes>
+//   box    80 10 00 00 1A <box id, 4 letters> <secret, 16 bytes> <Bluetooth address, 6 bytes>
 //   phone  90 00
-// From then on the phone can sign in over Bluetooth. A phone is never taken for a card.
+// From then on the phone can find the box and sign in over Bluetooth. A phone is never taken
+// for a card.
 #pragma once
 
 const uint8_t PN532_ACK[6] = {0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00};
@@ -179,9 +180,10 @@ bool pairWithPhone() {
   if (n < 6 || memcmp(answer, "BOOP", 4) != 0 || answer[n - 2] != 0x90 || answer[n - 1] != 0x00) return false;
   if (pairedAtMs && millis() - pairedAtMs < 5000) return true;  // still the phone that was just paired
   settingsEnsureSecret();
-  uint8_t pair[5 + 4 + 16] = {0x80, 0x10, 0x00, 0x00, 4 + 16};
+  uint8_t pair[5 + 4 + 16 + 6] = {0x80, 0x10, 0x00, 0x00, 4 + 16 + 6};
   memcpy(pair + 5, boxId.c_str(), 4);
   memcpy(pair + 9, settings.secret, 16);
+  esp_read_mac(pair + 25, ESP_MAC_BT);
   n = readerExchange(pair, sizeof pair, answer, sizeof answer);
   if (n >= 2 && answer[n - 2] == 0x90 && answer[n - 1] == 0x00) {
     pairedAtMs = millis() | 1;

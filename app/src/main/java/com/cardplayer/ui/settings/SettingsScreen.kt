@@ -136,6 +136,7 @@ private enum class Section(@param:StringRes val titleRes: Int, val emoji: String
     CARDS(R.string.settings_section_cards_title, "🃏", R.string.settings_section_cards_blurb),
     PICKER(R.string.settings_section_picker_title, "🗂️", R.string.settings_section_picker_blurb),
     PLAYBACK(R.string.settings_section_playback_title, "▶️", R.string.settings_section_playback_blurb),
+    BOX(R.string.settings_section_box_title, "🔊", R.string.settings_section_box_blurb),
     ACCOUNTS(R.string.settings_section_accounts_title, "☁️", R.string.settings_section_accounts_blurb),
     SAFETY(R.string.settings_section_safety_title, "🔒", R.string.settings_section_safety_blurb),
     BEDTIME(R.string.settings_section_bedtime_title, "🌙", R.string.settings_section_bedtime_blurb),
@@ -252,8 +253,13 @@ fun SettingsScreen(viewModel: MainViewModel) {
         (if (settings.returnToApp && settings.returnAfterSeconds > 0 && !overlayGranted) 1 else 0) +
         (if (!mediaAccess) 1 else 0)
 
+    val pairedBox by viewModel.box.paired.collectAsStateWithLifecycle()
+    val boxConnected by viewModel.box.connected.collectAsStateWithLifecycle()
+
     @Composable
     fun statusFor(s: Section): String = when (s) {
+        Section.BOX -> pairedBox?.let { stringResource(if (boxConnected) R.string.settings_status_box_connected else R.string.settings_status_box_away, it.name) }
+            ?: stringResource(R.string.settings_status_box_none)
         Section.PLUS -> if (plus) stringResource(R.string.settings_status_plus_on) else stringResource(R.string.plus_cards_used, minOf(cards.size, Plus.FREE_CARD_LIMIT), Plus.FREE_CARD_LIMIT)
         Section.CARDS -> if (cards.isEmpty()) stringResource(R.string.settings_status_no_cards) else pluralStringResource(R.plurals.settings_status_cards, cards.size, cards.size)
         Section.PICKER -> if (!plus) stringResource(R.string.plus_badge) else if (!settings.holdLogoToPick) stringResource(R.string.settings_off) else stringResource(
@@ -385,6 +391,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
                             Section.CARDS -> cardsSection(cards, settings, m, viewModel, cardQuery) { cardQuery = it }
                             Section.PICKER -> pickerSection(cards, settings, context, viewModel)
                             Section.PLAYBACK -> playbackSection(settings, viewModel)
+                            Section.BOX -> item { BoxPanel(viewModel) }
                             Section.ACCOUNTS -> accountsSection(settings, viewModel)
                             Section.SAFETY -> safetySection(settings, viewModel)
                             Section.BEDTIME -> bedtimeSection(settings, plus, viewModel)

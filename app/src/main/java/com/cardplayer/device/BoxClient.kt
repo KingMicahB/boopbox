@@ -62,6 +62,15 @@ class BoxClient(
         if (reply.code != 404) ok(reply)
     }
 
+    /**
+     * Says one thing to the box, in the words of the Bluetooth link (link.h), over its hotspot instead: the box
+     * has Bluetooth off while its hotspot is open. Returns what the box said back, one JSON object per line.
+     */
+    fun command(json: String): String {
+        val bytes = json.toByteArray()
+        return ok(call("POST", "/cmd", bytes.size.toLong(), contentType = "application/json") { it.write(bytes) })
+    }
+
     /** Writes [length] bytes from [source] to [path] on the box's SD card. [onSent] hears every chunk's size. */
     fun put(path: String, length: Long, source: InputStream, onSent: (Int) -> Unit = {}) {
         // The path goes in the address itself: the box only reads "?path=" once an upload's body has arrived.
@@ -92,13 +101,20 @@ class BoxClient(
     @Serializable
     private data class BoxError(val error: String? = null)
 
-    private fun call(method: String, target: String, length: Long = 0, timeoutMs: Int = 20_000, body: ((OutputStream) -> Unit)? = null): Reply {
+    private fun call(
+        method: String,
+        target: String,
+        length: Long = 0,
+        timeoutMs: Int = 20_000,
+        contentType: String = "application/octet-stream",
+        body: ((OutputStream) -> Unit)? = null
+    ): Reply {
         sockets.createSocket().use { socket ->
             socket.connect(InetSocketAddress(address, port), minOf(timeoutMs, 5000))
             socket.soTimeout = timeoutMs
             val out = BufferedOutputStream(socket.getOutputStream(), 32 * 1024)
             val head = StringBuilder("$method $target HTTP/1.1\r\nHost: ${address.hostAddress}\r\nConnection: close\r\n")
-            if (body != null) head.append("Content-Type: application/octet-stream\r\nContent-Length: $length\r\n")
+            if (body != null) head.append("Content-Type: $contentType\r\nContent-Length: $length\r\n")
             out.write(head.append("\r\n").toString().toByteArray(Charsets.US_ASCII))
             body?.invoke(out)
             out.flush()

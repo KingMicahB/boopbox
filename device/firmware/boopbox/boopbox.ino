@@ -50,6 +50,7 @@
 #include <BLE.h>
 #include <SHA2Builder.h>
 #include <esp_sleep.h>
+#include <esp_mac.h>
 #include <driver/uart.h>
 #include <driver/gpio.h>
 #include <vector>

@@ -28,6 +28,8 @@ class BoxSendTest {
     /** The stand-in box's SD card: full path -> contents. */
     private val files = sortedMapOf<String, ByteArray>()
     private val puts = mutableListOf<String>()
+    /** What was said to the stand-in box over POST /cmd. */
+    private val said = mutableListOf<String>()
     private var sd = true
 
     @Before
@@ -100,6 +102,13 @@ class BoxSendTest {
     }
 
     @Test
+    fun commandsGoOverTheHotspotToo() {
+        val answer = box().command("""{"c":"state"}""")
+        assertTrue(answer, answer.contains("\"e\":\"state\""))
+        assertEquals("""{"c":"state"}""", said.single())
+    }
+
+    @Test
     fun fileTypes() {
         assertEquals("mp3", BoxSend.extensionFor("Song.MP3", null))
         assertEquals("m4a", BoxSend.extensionFor("Book.m4b", null))
@@ -146,6 +155,10 @@ class BoxSendTest {
                 files[path] = body
                 puts += path
                 reply(200, """{"ok":true,"bytes":$length}""")
+            }
+            method == "POST" && target == "/cmd" -> {
+                said += String(body)
+                reply(200, """{"e":"state","uid":"","on":0}""" + "\n")
             }
             method == "DELETE" && target.startsWith("/files?") ->
                 if (files.remove(path) == null) reply(404, """{"error":"not found"}""") else reply(200, """{"ok":true}""")

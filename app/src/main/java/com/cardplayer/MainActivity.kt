@@ -30,7 +30,10 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -87,6 +90,14 @@ class MainActivity : ComponentActivity(), PlayerController.ActivityHooks {
             }
         }
 
+        // Pairing with a speaker box: the phone can only answer the box's reader like a card while it is not
+        // reading cards itself.
+        lifecycleScope.launch {
+            BoopBoxApp.get(this@MainActivity).box.pairing.collect { pairing ->
+                if (pairing) nfcReader?.disable() else if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nfcReader?.enable()
+            }
+        }
+
         handleNfcIntent(intent)
         // Only on a real launch: a recreated activity would unpack the same .boop a second time.
         if (savedInstanceState == null) {
@@ -115,6 +126,26 @@ class MainActivity : ComponentActivity(), PlayerController.ActivityHooks {
      */
     private fun handleDebugIntent(intent: Intent?) {
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        // `--es debug_box_pair C7D8,<secret hex>,B4:BF:E9:DD:C7:DA` pairs with a speaker box as a tap on it would;
+        // `--es debug_box_send <card uid>` sends that card to it; `--es debug_box_say next` (play, pause, prev, stop).
+        intent?.getStringExtra("debug_box_pair")?.split(',')?.takeIf { it.size == 3 }?.let { (id, secret, address) ->
+            intent.removeExtra("debug_box_pair")
+            BoopBoxApp.get(this).box.onPaired(com.cardplayer.device.PairedBox(id, secret, address))
+        }
+        intent?.getStringExtra("debug_box_send")?.let { uid ->
+            intent.removeExtra("debug_box_send")
+            viewModel.cardRepo.get(uid)?.let { viewModel.sendToBox(it) }
+        }
+        intent?.getStringExtra("debug_box_say")?.let { what ->
+            intent.removeExtra("debug_box_say")
+            val box = BoopBoxApp.get(this).box
+            when (what) {
+                "next" -> box.next()
+                "prev" -> box.previous()
+                "stop" -> box.stop()
+                else -> box.playPause()
+            }
+        }
         intent?.getStringExtra("debug_editor")?.let { uid ->
             val px = intent.getIntExtra("debug_scroll", 0)
             intent.removeExtra("debug_editor")
@@ -178,7 +209,8 @@ class MainActivity : ComponentActivity(), PlayerController.ActivityHooks {
         super.onResume()
         resumedAt = SystemClock.elapsedRealtime()
         cardSeenSinceResume = false
-        nfcReader?.enable()
+        if (!BoopBoxApp.get(this).box.pairing.value) nfcReader?.enable()
+        BoopBoxApp.get(this).box.retry()
         publishNfcState()
         ContextCompat.registerReceiver(
             this,

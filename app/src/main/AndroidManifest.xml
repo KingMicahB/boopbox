@@ -12,8 +12,19 @@
     <!-- Lets the app bring itself back to the front after launching Spotify / YouTube / etc. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.REORDER_TASKS" />
+    <!-- The BoopBox speaker box (device/): Bluetooth to talk to it, its Wi-Fi hotspot to send it songs, and
+         staying alive in the background so it can ask for a card. The box's address comes with the pairing,
+         so the app never scans (and needs no location). -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
 
     <uses-feature android:name="android.hardware.nfc" android:required="true" />
+    <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <queries>
         <package android:name="com.spotify.music" />
@@ -174,6 +185,25 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Pairing with a speaker box: the phone, held on the box's card reader, answers it like a card would. -->
+        <service
+            android:name=".device.BoxPairService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/box_apdu_service" />
+        </service>
+
+        <!-- Keeps the Bluetooth link to a paired speaker box while BoopBox is not on screen. -->
+        <service
+            android:name=".device.BoxService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
 
         <!-- tools/cardpush.py pokes this over adb after pushing a card. DUMP: only the adb shell holds it. -->
         <receiver

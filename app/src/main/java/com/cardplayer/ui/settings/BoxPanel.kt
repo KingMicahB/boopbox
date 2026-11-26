@@ -1,0 +1,162 @@
+package com.cardplayer.ui.settings
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cardplayer.MainViewModel
+import com.cardplayer.R
+import com.cardplayer.device.BoxLink
+import com.cardplayer.device.BoxState
+import kotlin.math.roundToInt
+
+/**
+ * Settings → Speaker box: pairing with a BoopBox speaker box (by holding the phone on it), and, once paired,
+ * what the box is playing, with the buttons to steer it from the phone.
+ */
+@Composable
+internal fun BoxPanel(viewModel: MainViewModel) {
+    val box = viewModel.box
+    val paired by box.paired.collectAsStateWithLifecycle()
+    val connected by box.connected.collectAsStateWithLifecycle()
+    val state by box.state.collectAsStateWithLifecycle()
+    val sending by box.sending.collectAsStateWithLifecycle()
+    val pairing by box.pairing.collectAsStateWithLifecycle()
+    val cards by viewModel.cardRepo.cards.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(BoxLink.hasPermission(context)) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        allowed = BoxLink.hasPermission(context)
+        if (allowed) box.retry()
+    }
+    // Pairing mode switches the app's own card reading off: never leave it on by walking away from this page.
+    DisposableEffect(Unit) { onDispose { box.pairing.value = false } }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!allowed) {
+            SettingsGroup {
+                SettingRow(
+                    title = stringResource(R.string.box_bluetooth_needed),
+                    control = { Button(onClick = { ask.launch(BoxLink.permissions()) }) { Text(stringResource(R.string.box_bluetooth_allow)) } }
+                )
+            }
+        }
+
+        val current = paired
+        if (current == null || pairing) {
+            SettingsGroup(stringResource(if (pairing) R.string.box_pairing_title else R.string.settings_section_box_title)) {
+                Text(
+                    stringResource(if (pairing) R.string.box_pairing_body else R.string.box_pair_intro),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+                Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
+                    if (pairing) OutlinedButton(onClick = { box.pairing.value = false }) { Text(stringResource(R.string.common_cancel)) }
+                    else Button(onClick = { box.pairing.value = true }) { Text(stringResource(R.string.box_pair_button)) }
+                }
+            }
+        }
+        if (current == null) return@Column
+
+        SettingsGroup(current.name) {
+            val status = when {
+                sending != null -> stringResource(R.string.box_status_sending, sending!!.cardName, (sending!!.progress * 100).roundToInt())
+                connected -> stringResource(R.string.box_status_connected)
+                else -> stringResource(R.string.box_status_away)
+            }
+            SettingRow(title = status)
+            sending?.let { LinearProgressIndicator(progress = { it.progress }, modifier = Modifier.fillMaxWidth()) }
+        }
+
+        val now = state
+        if ((connected || sending != null) && now != null) {
+            SettingsGroup(stringResource(R.string.box_now_title)) {
+                SettingRow(title = nowPlaying(now, cards.firstOrNull { it.uid == now.playingUid }?.displayName(context)))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(onClick = { box.previous() }, enabled = now.loaded) { Text(stringResource(R.string.box_prev)) }
+                    Button(onClick = { box.playPause() }, enabled = now.loaded) {
+                        Text(stringResource(if (now.paused) R.string.box_play else R.string.box_pause))
+                    }
+                    OutlinedButton(onClick = { box.next() }, enabled = now.loaded) { Text(stringResource(R.string.box_next)) }
+                }
+            }
+            SettingsGroup(stringResource(R.string.box_volume)) {
+                // The slider follows the finger; the box hears about it when the finger lifts.
+                var dragged by remember(now.volume) { mutableStateOf(now.volume.toFloat()) }
+                androidx.compose.material3.Slider(
+                    value = dragged.coerceIn(0f, now.volumeLimit.toFloat()),
+                    onValueChange = { dragged = it },
+                    onValueChangeFinished = { box.setVolume(dragged.roundToInt()) },
+                    valueRange = 0f..now.volumeLimit.coerceAtLeast(1).toFloat(),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                Text(
+                    stringResource(if (now.bedtime) R.string.box_volume_bedtime else R.string.box_volume_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)
+                )
+            }
+            SettingsGroup(stringResource(R.string.box_sleep)) {
+                SettingRow(
+                    title = if (now.sleepSec > 0) stringResource(R.string.box_sleep_left, (now.sleepSec + 59) / 60) else stringResource(R.string.box_sleep_off)
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    for (minutes in listOf(0, 15, 30, 60)) {
+                        OutlinedButton(onClick = { box.sleepIn(minutes) }) {
+                            Text(if (minutes == 0) stringResource(R.string.settings_off) else stringResource(R.string.box_sleep_minutes, minutes))
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsGroup {
+            SettingRow(title = stringResource(R.string.box_pair_again), info = stringResource(R.string.box_pair_again_note), onClick = { box.pairing.value = true })
+            SettingRow(title = stringResource(R.string.box_forget), onClick = { box.unpair() })
+        }
+    }
+}
+
+@Composable
+private fun nowPlaying(state: BoxState, cardName: String?): String = when {
+    !state.loaded -> stringResource(R.string.box_now_nothing)
+    else -> stringResource(
+        if (state.paused) R.string.box_now_paused else R.string.box_now_playing,
+        cardName ?: stringResource(R.string.box_unknown_card),
+        state.index + 1,
+        state.count
+    )
+}

@@ -15,7 +15,9 @@ uint32_t hotspotCloseMs = 0;   // close it at this time (0 = no): after the answ
 bool hotspot = false;        // the hotspot is open
 uint32_t hotspotUsedMs = 0;  // the last time something used it
 bool serverStarted = false;
-const uint32_t HOTSPOT_IDLE_MS = 120000;  // closes by itself after this long with nothing going on
+const uint32_t HOTSPOT_IDLE_MS = 120000;  // closes by itself after this long with nothing going on,
+const uint32_t HOTSPOT_WAIT_MS = 60000;   // or this long after opening if no phone ever joined
+bool hotspotJoined = false;               // a phone has been on it since it opened
 
 // The hotspot's password: made from the box's secret, so only phones that were tapped on the
 // box know it, and it never has to be sent anywhere.
@@ -34,6 +36,7 @@ void hotspotOpen() {
   WiFi.mode(WIFI_AP);
   WiFi.softAP(apName.c_str(), hotspotPassword().c_str(), 1, 0, 2);
   hotspot = true;
+  hotspotJoined = false;
   if (!serverStarted) {
     startServer();
     serverStarted = true;
@@ -68,8 +71,10 @@ void serviceHotspot() {
   int phones = WiFi.softAPgetStationNum();
   if (phones != lastPhones) Serial.printf("hotspot: %d phone(s) connected\n", phones);
   lastPhones = phones;
+  if (phones > 0) hotspotJoined = true;
   if (phones > 0 || incoming.active) hotspotUsedMs = millis();
-  if (millis() - hotspotUsedMs > HOTSPOT_IDLE_MS) {
+  // (With the hotspot open Bluetooth is off, so a phone that never comes must not hold it open for long.)
+  if (millis() - hotspotUsedMs > (hotspotJoined ? HOTSPOT_IDLE_MS : HOTSPOT_WAIT_MS)) {
     Serial.println("wifi: nobody is using the hotspot");
     hotspotClose();
   }

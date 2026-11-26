@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pairing with a BoopBox speaker box by holding the phone on it: the box's card reader selects this ID
+     (F0 = not a registered one, then "BOOPBX"), and device/BoxPairService.kt answers. -->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/box_hce_description"
+    android:requireDeviceUnlock="false">
+    <aid-group
+        android:category="other"
+        android:description="@string/box_hce_description">
+        <aid-filter android:name="F0424F4F504258" />
+    </aid-group>
+</host-apdu-service>
