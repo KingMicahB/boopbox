@@ -2,6 +2,8 @@ package com.cardplayer.device
 
 import android.nfc.cardemulation.HostApduService
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.cardplayer.BoopBoxApp
 
@@ -32,7 +34,10 @@ class BoxPairService : HostApduService() {
                 bluetoothAddress = apdu.copyOfRange(25, 31).joinToString(":") { "%02X".format(it) }
             )
             Log.i(TAG, "paired with ${box.name}")
-            BoopBoxApp.get(this).box.onPaired(box)
+            // Answer first, act after: the box's reader waits well under a tenth of a second for this answer, and
+            // saving the pairing and starting the Bluetooth link takes about that long.
+            val app = BoopBoxApp.get(this)
+            Handler(Looper.getMainLooper()).post { app.box.onPaired(box) }
             return OK
         }
         return REFUSED

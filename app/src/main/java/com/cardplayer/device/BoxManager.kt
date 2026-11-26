@@ -115,12 +115,16 @@ class BoxManager(private val app: BoopBoxApp) {
         BoxService.start(app)
     }
 
-    fun onPaired(box: PairedBox) {
+    fun onPaired(fresh: PairedBox) {
+        // The same box again (the phone was left lying on it, or "Pair again"): it keeps the name it was given.
+        val known = store.box.value?.takeIf { it.id == fresh.id }
+        val box = if (known != null) fresh.copy(label = known.label) else fresh
+        val again = known != null && known.secretHex == fresh.secretHex && !pairing.value
         store.save(box)
         pairing.value = false
         link.open(box, now = true)
         BoxService.start(app)
-        _notices.tryEmit(app.getString(R.string.box_paired, box.name) to false)
+        if (!again) _notices.tryEmit(app.getString(R.string.box_paired, box.name) to false)
     }
 
     fun unpair() {
