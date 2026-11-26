@@ -227,19 +227,47 @@ void readerPoll() {
   }
 }
 
-void readerTask(void *) {
+// A reader that was cut off in the middle of an answer (the ESP32 restarted) keeps holding the
+// data line and answers nothing more. Clocking it by hand lets it finish and let go.
+void readerBusFree() {
+  Wire1.end();
+  pinMode(PIN_READER_SDA, INPUT_PULLUP);
+  pinMode(PIN_READER_SCL, OUTPUT_OPEN_DRAIN);
+  digitalWrite(PIN_READER_SCL, HIGH);
+  for (int i = 0; i < 18; i++) {
+    digitalWrite(PIN_READER_SCL, LOW);
+    delayMicroseconds(10);
+    digitalWrite(PIN_READER_SCL, HIGH);
+    delayMicroseconds(10);
+  }
+  // a stop: data rises while the clock is high
+  pinMode(PIN_READER_SDA, OUTPUT_OPEN_DRAIN);
+  digitalWrite(PIN_READER_SDA, LOW);
+  delayMicroseconds(10);
+  digitalWrite(PIN_READER_SDA, HIGH);
+  delayMicroseconds(10);
   Wire1.begin(PIN_READER_SDA, PIN_READER_SCL, 100000);
   Wire1.setTimeOut(50);
+}
+
+void readerTask(void *) {
+  readerBusFree();
   bool complained = false;
   for (;;) {
     if (!readerFound) {
       readerFound = readerBegin();
       if (!readerFound) {
-        if (!complained) Serial.println("reader: NO ANSWER (check its wires and switches; trying again every 5 s)");
+        if (!complained) {
+          Serial.printf("reader: NO ANSWER (its lines read data %d, clock %d; check its wires and switches; trying again every 5 s)\n",
+                        digitalRead(PIN_READER_SDA), digitalRead(PIN_READER_SCL));
+        }
         complained = true;
         vTaskDelay(pdMS_TO_TICKS(5000));
+        readerBusFree();
         continue;
       }
+      if (complained) Serial.println("reader: answering again");
+      complained = false;
     }
     if (deepSleepWanted) {  // the box is switching off: the reader sleeps too, until it is spoken to again
       static const uint8_t powerDown[] = {0x16, 0x80};

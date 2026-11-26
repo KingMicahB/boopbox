@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,6 +72,9 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
     private var box: PairedBox? = null
     private var gatt: BluetoothGatt? = null
     private var mtu = 23
+    /** This connection has been set up (the box is being listened to and has been greeted). */
+    @Volatile
+    private var talking = false
     /** The connection being made is a quick, direct one: if it fails or is lost, go back to waiting patiently. */
     private var directTry = false
     private val opLock = Mutex()
@@ -160,6 +164,7 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 Log.i(TAG, "connected")
                 _connected.value = true
+                talking = false
                 g.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 Log.i(TAG, "disconnected (status $status)")
@@ -181,6 +186,11 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
                 return
             }
             if (!g.requestMtu(247)) steps.trySend { start(g) }
+            // Some phones never say how the question about bigger packets went: start anyway after a moment.
+            scope.launch {
+                delay(2500)
+                steps.trySend { start(g) }
+            }
         }
 
         override fun onMtuChanged(g: BluetoothGatt, newMtu: Int, status: Int) {
@@ -209,6 +219,8 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
 
     /** A fresh connection: listen to the box, then say hi (its answer starts the sign-in). */
     private suspend fun start(g: BluetoothGatt) {
+        if (talking || g != gatt || !_connected.value) return
+        talking = true
         val tx = g.getService(SERVICE)?.getCharacteristic(TX) ?: return
         g.setCharacteristicNotification(tx, true)
         val cccd = tx.getDescriptor(CCCD) ?: return

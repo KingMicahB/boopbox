@@ -26,6 +26,7 @@
 //   status                 SD card, reader, what is playing, phone, power
 //   ls [folder]            list a folder on the SD card
 //   cp <file> <new file>   copy a file on the SD card, e.g. cp /test.wav /cards/04A1B2C3/001.wav
+//   rm <file or folder>    delete it (only inside /cards), e.g. rm /cards/04A1B2C3 to make the box forget a card
 //   card <UID>             as if that card was put on the reader ("card off" = taken away)
 //   play <file>            play one file, e.g. play /test.wav
 //   stop | pause | resume | next | prev
@@ -136,6 +137,8 @@ void command(String line) {
                       playingCard[0] ? playingCard : "none");
     }
     Serial.printf("volume: %d of 33, limit %d%s\n", settings.volume, volumeLimit(), bedtimeNow() ? " (bedtime)" : "");
+    Serial.printf("knobs: pins %d%d %d%d (11 = resting), clicks so far: volume %d, song %d\n", digitalRead(KNOB_PINS[0][0]),
+                  digitalRead(KNOB_PINS[0][1]), digitalRead(KNOB_PINS[1][0]), digitalRead(KNOB_PINS[1][1]), (int)volumeTurns, (int)songTurns);
     if (clockKnown) Serial.printf("clock: %02d:%02d\n", minutesNow() / 60, minutesNow() % 60);
     else Serial.println("clock: not known yet (the phone sets it)");
     Serial.printf("phone: Bluetooth %s, %s, %s\n", linkUp ? "on" : "off", linkReady() ? "a phone is signed in" : linkConnected ? "connected, not signed in" : "nothing connected",
@@ -179,6 +182,16 @@ void command(String line) {
       if (out) out.close();
     }
     if (in) in.close();
+  } else if (line.startsWith("rm ")) {
+    String path = line.substring(3);
+    path.trim();
+    if (!allowedPath(path) || path == "/cards") {
+      Serial.println("rm: only inside /cards, or /test.*");
+    } else {
+      playerReleaseCard(cardOfPath(path));
+      Serial.printf("rm: %s %s\n", path.c_str(), removeTree(path) ? "deleted" : "is not there");
+      measureFreeSpace();
+    }
   } else if (line == "stop") {
     playerStop();
     Serial.println("play: stopped");
@@ -229,7 +242,7 @@ void command(String line) {
     path.trim();
     listFolder(path);
   } else if (line.length()) {
-    Serial.println("commands: status | ls [folder] | cp <file> <new file> | card <UID> | card off | play <file> | stop | pause | resume | "
+    Serial.println("commands: status | ls [folder] | cp <file> <new file> | rm <path> | card <UID> | card off | play <file> | stop | pause | resume | "
                    "next | prev | vol <0-33> | hotspot on|off | secret | unpair | nap <min>|now | deep <min>|now | say <json> | quiet");
   }
 }
