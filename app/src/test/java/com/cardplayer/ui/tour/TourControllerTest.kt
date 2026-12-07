@@ -160,7 +160,11 @@ class TourControllerTest {
         assertEquals("add", stepId)
         tour.signal(TourSignal.EDITOR)
         assertEquals("make", stepId)
-        // Choosing what it plays is theirs to finish ("Next"); then the card's own play settings, then saving.
+        // Choosing what it plays is theirs to finish ("Next"); then its name and sticker, its own play settings, then saving.
+        tour.next()
+        assertEquals("name", stepId)
+        tour.next()
+        assertEquals("face", stepId)
         tour.next()
         assertEquals("lifted", stepId)
         tour.next()
@@ -300,7 +304,7 @@ class TourControllerTest {
     @Test
     fun theHelpListCountsStepsAsStartedFromSettings() {
         fun count(id: String) = Guides.stepCount(Guides.byId(id)!!)
-        assertEquals(9, count(Guides.FIRST_CARD)) // choose, add, make, lifted, resume, rest, save, hold, done
+        assertEquals(11, count(Guides.FIRST_CARD)) // choose, add, make, name, face, lifted, resume, rest, save, hold, done
         assertEquals(5, count("card_play")) // Cards, a card, lifted, resume, rest
         assertEquals(5, count("playback"))
         assertEquals(1, count("player"))
