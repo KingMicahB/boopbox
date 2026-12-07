@@ -17,6 +17,7 @@ import android.nfc.NdefRecord
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import com.cardplayer.nfc.CardTag
+import com.cardplayer.data.liftModeOrNull
 import com.cardplayer.data.SharedMedia
 import kotlin.concurrent.thread
 import android.os.Build
@@ -72,7 +73,7 @@ class MainActivity : ComponentActivity(), PlayerController.ActivityHooks {
             wantRemovalEvents = { uid ->
                 val card = viewModel.cardRepo.get(uid)
                 val s = viewModel.settings.value
-                (card?.removedMode(s) ?: s.cardRemovedOverride ?: s.cardRemovedMode) != "nothing"
+                (card?.removedMode(s) ?: liftModeOrNull(s.cardRemovedOverride) ?: s.cardRemovedMode) != "nothing"
             }
         )
 

@@ -74,7 +74,11 @@ data class Card(
     val chapters: List<Chapter> = emptyList(),
     /** e.g. "icon by @pangolinpaw, yotoicons.com" */
     val artworkCredit: String? = null,
-    /** Lifting this card off the phone: "stop", "pause" or "nothing". Null = the app default ([AppSettings.cardRemovedMode]). */
+    /**
+     * Lifting this card off the phone: "stop" or "nothing". Null = the app default ([AppSettings.cardRemovedMode]).
+     * Cards from before "pause" was dropped may still say "pause" (in cards.json, backups, shared .boops): it is read as
+     * "stop" ([removedMode]) that continues where it left off ([continues]), which is what pausing did.
+     */
     val cardRemoved: String? = null,
     /** Bedtime-story cards: start a sleep timer of this many minutes whenever the card is tapped (0 = none). */
     val sleepMinutes: Int = 0,
@@ -117,7 +121,11 @@ data class Card(
         return s.takeIf { File(path).isFile }
     }
 
-    fun removedMode(settings: AppSettings): String = settings.cardRemovedOverride ?: cardRemoved ?: settings.cardRemovedMode
+    fun removedMode(settings: AppSettings): String =
+        liftMode(settings.cardRemovedOverride ?: cardRemoved ?: settings.cardRemovedMode)
+
+    /** Starts again where it left off: set to, or an old "pause" card (see [cardRemoved]). Read this, not [resume]. */
+    val continues: Boolean get() = resume || cardRemoved == LEGACY_PAUSE
 
     /** The start / end cut of one track ([MAIN_TRACK] or a track id), when it has one. */
     fun clipFor(trackKey: String): Clip? = clips[trackKey]?.takeIf { it.isSet }
@@ -251,12 +259,12 @@ data class AppSettings(
     val childLock: Boolean = false,
     /**
      * Default for cards that have no [Card.cardRemoved] of their own (and for new cards):
-     * what happens when the card is lifted off the phone: "nothing", "pause" or "stop".
+     * what happens when the card is lifted off the phone: "nothing" or "stop" (an old "pause" is turned into "stop" on load).
      * Null = never chosen: older installs fall back to [pauseOnCardRemoved]; fresh installs get "stop"
      * (set by SettingsRepository on first run). Read it through [cardRemovedMode].
      */
     val cardRemoved: String? = null,
-    /** Lifting any card off the phone: "nothing", "pause" or "stop", beating every card's own choice. Null = no override. */
+    /** Lifting any card off the phone: "nothing" or "stop", beating every card's own choice. Null = no override. */
     val cardRemovedOverride: String? = null,
     /** While the phone is connected to a car screen (Android Auto), a card lifted off the phone changes nothing. */
     val carIgnoreCardLift: Boolean = true,
@@ -317,10 +325,17 @@ data class AppSettings(
     /** 5..100 */
     val nightLightBrightness: Int = 25
 ) {
-    /** Effective card-removed behaviour. */
+    /** Effective card-removed behaviour: "stop" or "nothing" (an old "pause" reads as "stop"). */
     val cardRemovedMode: String
-        get() = cardRemoved ?: if (pauseOnCardRemoved) "pause" else "nothing"
+        get() = liftMode(cardRemoved ?: if (pauseOnCardRemoved) "stop" else "nothing")
 }
+
+/** The lift choice "pause", dropped: Stop with "Continue" does what it did. Still read from old cards and settings. */
+const val LEGACY_PAUSE = "pause"
+
+/** A lift choice as it is used now: an old "pause" is "stop"; null stays null. */
+fun liftMode(mode: String): String = if (mode == LEGACY_PAUSE) "stop" else mode
+fun liftModeOrNull(mode: String?): String? = mode?.let(::liftMode)
 
 @Serializable
 data class SavedPosition(

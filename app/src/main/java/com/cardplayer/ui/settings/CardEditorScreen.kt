@@ -112,6 +112,7 @@ import com.cardplayer.billing.PlusReason
 import com.cardplayer.ui.PlusBadge
 import com.cardplayer.WriteState
 import com.cardplayer.audio.Audiobook
+import com.cardplayer.data.liftModeOrNull
 import com.cardplayer.data.BoopFile
 import com.cardplayer.data.Card
 import com.cardplayer.data.StickerDesign
@@ -264,9 +265,10 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
     var podcastMode by remember { mutableStateOf(existing?.podcastMode ?: PodcastMode.LATEST) }
     var episodeUrl by remember { mutableStateOf(existing?.episodeUrl) }
     var episodeTitle by remember { mutableStateOf(existing?.episodeTitle) }
-    var resume by remember { mutableStateOf(existing?.resume ?: viewModel.settings.value.defaultResume) }
+    var resume by remember { mutableStateOf(existing?.continues ?: viewModel.settings.value.defaultResume) }
     var shuffle by remember { mutableStateOf(existing?.shuffle ?: false) }
-    var cardRemoved by remember { mutableStateOf(existing?.cardRemoved ?: viewModel.settings.value.cardRemovedMode) }
+    // An old "pause" card opens as Stop (with Continue, above) and is saved that way.
+    var cardRemoved by remember { mutableStateOf(liftModeOrNull(existing?.cardRemoved) ?: viewModel.settings.value.cardRemovedMode) }
     var sleepMinutes by remember { mutableStateOf(existing?.sleepMinutes ?: 0) }
     var speed by remember { mutableStateOf(existing?.speed ?: 1f) }
     // Plus: start / end cuts, per track (Card.clips). The main one is kept only for the file / link it was made on.
@@ -1612,7 +1614,6 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                             Segments(
                                 options = listOf(
                                     "stop" to stringResource(R.string.settings_card_removed_stop),
-                                    "pause" to stringResource(R.string.settings_card_removed_pause),
                                     "nothing" to stringResource(R.string.settings_card_removed_keep)
                                 ),
                                 selected = cardRemoved

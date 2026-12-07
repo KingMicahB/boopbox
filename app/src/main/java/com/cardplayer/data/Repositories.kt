@@ -38,6 +38,24 @@ class SettingsRepository(context: Context) {
     init {
         // Fresh install: Yoto-style "card off = stop". Existing installs keep whatever they had.
         if (!store.existedAtLoad) store.update { it.copy(cardRemoved = "stop") }
+        dropPause()
+    }
+
+    /**
+     * "Pause" was dropped as a lift choice. An old default of "pause" becomes "stop" with new cards continuing where
+     * they left off (what pausing did); an old override of "pause" becomes "stop".
+     */
+    private fun dropPause() {
+        val s = store.value
+        val pausedDefault = s.cardRemoved == LEGACY_PAUSE || (s.cardRemoved == null && s.pauseOnCardRemoved)
+        if (!pausedDefault && s.cardRemovedOverride != LEGACY_PAUSE) return
+        store.update {
+            it.copy(
+                cardRemoved = if (pausedDefault) "stop" else it.cardRemoved,
+                defaultResume = if (pausedDefault) true else it.defaultResume,
+                cardRemovedOverride = liftModeOrNull(it.cardRemovedOverride)
+            )
+        }
     }
 
     val settings: StateFlow<AppSettings> = store.state
@@ -45,7 +63,10 @@ class SettingsRepository(context: Context) {
 
     fun update(transform: (AppSettings) -> AppSettings) = store.update(transform)
 
-    fun reload() = store.reload()
+    fun reload() {
+        store.reload()
+        dropPause()
+    }
 }
 
 class PositionStore(context: Context) {

@@ -468,7 +468,7 @@ class PlayerController(
 
     /** A "continue where it left off" card carrying on after a pause replays the last few seconds. */
     private fun stepBackAfterBreak(c: MediaController) {
-        if (currentCard?.resume != true || pausedAt == 0L) return
+        if (currentCard?.continues != true || pausedAt == 0L) return
         val back = resumeRewindMs(SystemClock.elapsedRealtime() - pausedAt)
         if (back > 0) c.seekTo((c.currentPosition - back).coerceAtLeast(0L))
     }
@@ -871,7 +871,7 @@ class PlayerController(
             startIndex = from.first?.let { id -> items.indexOfFirst { it.mediaId == id } }?.takeIf { it >= 0 } ?: 0
             // Asked for a spot in the file; a cut track's positions count from its start cut.
             startPos = (from.second - items[startIndex].clippingConfiguration.startPositionMs).coerceAtLeast(0L)
-        } else if (card.resume) {
+        } else if (card.continues) {
             positions.get(card.uid)?.let { saved ->
                 val idx = items.indexOfFirst { it.mediaId == saved.mediaId }
                 if (idx >= 0) {
@@ -1297,7 +1297,7 @@ class PlayerController(
             if (playbackState == Player.STATE_ENDED) {
                 // Playlist finished: nothing else starts. Back to the idle screen.
                 if (_sleepAtTrackEnd.value) cancelSleep()
-                currentCard?.let { if (it.resume) positions.clear(it.uid) }
+                currentCard?.let { if (it.continues) positions.clear(it.uid) }
                 progressJob?.cancel()
                 _nowPlaying.value = null
                 currentCard = null
@@ -1390,7 +1390,7 @@ class PlayerController(
 
     private fun saveCurrentPosition() {
         val card = currentCard ?: return
-        if (!card.resume || externalPlaying) return
+        if (!card.continues || externalPlaying) return
         val c = controller ?: return
         val item = c.currentMediaItem ?: return
         val pos = c.currentPosition

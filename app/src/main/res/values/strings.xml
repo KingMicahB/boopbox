@@ -224,7 +224,6 @@
     <string name="car_tab_cards">Cards</string>
     <string name="car_tab_songs">Songs &amp; chapters</string>
     <string name="settings_card_removed_stop">Stop</string>
-    <string name="settings_card_removed_pause">Pause</string>
     <string name="settings_card_removed_keep">Keep playing</string>
     <string name="settings_card_removed_grace">A card that slips off keeps playing this long. Put it back in time and nothing happens.</string>
     <string name="settings_gate_title">Double-tap to set up a card</string>
@@ -943,14 +942,14 @@
     <string name="settings_group_while_playing">While a card plays</string>
     <string name="settings_same_card_info">Tap it once more to carry on. Off = tapping it again starts the card afresh.</string>
     <string name="settings_keep_screen_on_info">The picture stays up while a card plays, to see and to touch.</string>
-    <string name="settings_card_removed_override_info">Overrides each card\'s own choice. Pick \"Each card decides\" to go back to using each card\'s setting.\n\nStop: the card is finished, and the screen goes back to waiting for a card.\nPause: the music waits; put the card back to carry on.\nKeep playing: nothing changes.</string>
+    <string name="settings_card_removed_override_info">Overrides each card\'s own choice. Pick \"Each card decides\" to go back to using each card\'s setting.\n\nStop: the card is finished, and the screen goes back to waiting for a card. Cards set to \"Continue\" pick up where they left off when tapped again.\nKeep playing: nothing changes.</string>
     <string name="settings_group_new_cards">New cards start with</string>
     <string name="settings_group_new_cards_info">Only for cards you make from now on. Every card can be changed in its own settings.</string>
     <string name="settings_external_apps_info">Spotify, YouTube, Audible and others play in their own app.</string>
     <string name="editor_play_options_title">How it plays</string>
     <string name="editor_play_options_info">These are fine as they are. Change them any time.</string>
     <string name="editor_resume_info">Continue: it picks up where it stopped. Good for audiobooks and podcasts.\n\nStart over: it begins at the first song every time. Good for music.</string>
-    <string name="editor_lifted_info">Stop: lifting the card ends it, like taking a record off.\n\nPause: the music waits; put the card back to carry on.\n\nKeep playing: the card only starts the music, which carries on without it.</string>
+    <string name="editor_lifted_info">Stop: lifting the card ends it, like taking a record off. Put it back within a few seconds and it carries on; after that, \"Next time it\'s tapped\" decides whether it continues or starts over.\n\nKeep playing: the card only starts the music, which carries on without it.</string>
     <string name="editor_lifted_overridden">Settings → %1$s has one choice for every card right now, so this one waits.</string>
     <string name="editor_shuffle_info">A different order every time the card is tapped.</string>
     <!-- How do I… guides -->
@@ -1112,7 +1111,7 @@
     <string name="gs_card_face_t">This is its sticker</string>
     <string name="gs_card_face_b">BoopBox makes it from the card\'s picture and name, ready to print and stick on. Tap it any time later to change it.</string>
     <string name="gs_card_lifted_t">What happens when the card is lifted off?</string>
-    <string name="gs_card_lifted_b">Pause: lifting it is a quick break, and putting it back carries on. Right for most cards.\nStop: lifting it means done, and nothing is left waiting. Right for short songs.\nKeep playing: the card only starts it. Right for bedtime and long stories, so the card can be put away.</string>
+    <string name="gs_card_lifted_b">Stop: lifting it means done. With \"Continue\" (next) it picks up where it left off when put back. Right for most cards.\nKeep playing: the card only starts it. Right for bedtime and long stories, so the card can be put away.</string>
     <string name="gs_card_resume_t">And the next time it\'s tapped?</string>
     <string name="gs_card_resume_b">Continue suits stories and podcasts. Start over suits music.</string>
     <string name="gs_card_rest_t">The rest can wait</string>
@@ -1121,7 +1120,7 @@
     <string name="gs_play_same_t">Tapping the playing card again pauses it</string>
     <string name="gs_play_same_b">Tap it once more to carry on. Below: whether the picture stays on screen, and dragging to move through a song.</string>
     <string name="gs_play_lifted_t">When a card is lifted off</string>
-    <string name="gs_play_lifted_b">Each card has its own choice: stop, pause or keep playing. Here you can set one choice for every card instead, and how long a card that slipped has to be put back.</string>
+    <string name="gs_play_lifted_b">Each card has its own choice: stop or keep playing. Here you can set one choice for every card instead, and how long a card that slipped has to be put back.</string>
     <string name="gs_play_new_t">What new cards start with</string>
     <string name="gs_play_new_b">Only for cards you make from now on. Each card keeps its own choice in its settings.</string>
     <string name="gs_play_apps_t">Cards that open another app</string>

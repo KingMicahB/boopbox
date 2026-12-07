@@ -117,6 +117,7 @@ import com.cardplayer.NfcState
 import com.cardplayer.R
 import com.cardplayer.billing.Plus
 import com.cardplayer.billing.PlusReason
+import com.cardplayer.data.liftModeOrNull
 import com.cardplayer.data.AppSettings
 import com.cardplayer.data.Backup
 import com.cardplayer.data.BoopFile
@@ -306,9 +307,8 @@ fun SettingsScreen(viewModel: MainViewModel) {
         Section.PLAYBACK -> stringResource(
             R.string.settings_status_lifted,
             stringResource(
-                when (settings.cardRemovedOverride) {
+                when (liftModeOrNull(settings.cardRemovedOverride)) {
                     "stop" -> R.string.settings_card_removed_stop
-                    "pause" -> R.string.settings_card_removed_pause
                     "nothing" -> R.string.settings_card_removed_keep
                     else -> R.string.settings_card_removed_override_none
                 }
@@ -885,7 +885,6 @@ private fun LazyListScope.playbackSection(settings: AppSettings, viewModel: Main
     val liftModes: @Composable () -> List<Pair<String, String>> = {
         listOf(
             "stop" to stringResource(R.string.settings_card_removed_stop),
-            "pause" to stringResource(R.string.settings_card_removed_pause),
             "nothing" to stringResource(R.string.settings_card_removed_keep)
         )
     }
@@ -923,7 +922,7 @@ private fun LazyListScope.playbackSection(settings: AppSettings, viewModel: Main
                 ) {
                     ValueMenu(
                         options = listOf<Pair<String?, String>>(null to stringResource(R.string.settings_card_removed_override_none)) + liftModes(),
-                        selected = settings.cardRemovedOverride
+                        selected = liftModeOrNull(settings.cardRemovedOverride)
                     ) { mode -> viewModel.updateSettings { it.copy(cardRemovedOverride = mode) } }
                 }
                 SettingRow(

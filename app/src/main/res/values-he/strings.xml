@@ -228,7 +228,6 @@
     <string name="car_tab_cards">כרטיסים</string>
     <string name="car_tab_songs">שירים ופרקים</string>
     <string name="settings_card_removed_stop">עצירה</string>
-    <string name="settings_card_removed_pause">השהיה</string>
     <string name="settings_card_removed_keep">המשך ניגון</string>
     <string name="settings_card_removed_grace">כרטיס שהחליק ממשיך לנגן במשך הזמן הזה. אם מחזירים אותו בזמן, לא קורה כלום.</string>
     <string name="settings_gate_title">הקשה כפולה להגדרת כרטיס</string>
@@ -982,14 +981,14 @@
     <string name="settings_group_while_playing">בזמן שכרטיס מנגן</string>
     <string name="settings_same_card_info">הצמדה נוספת ממשיכה לנגן. כבוי = הצמדה חוזרת מפעילה את הכרטיס מחדש.</string>
     <string name="settings_keep_screen_on_info">התמונה נשארת על המסך בזמן הניגון, כדי לראות אותה ולגעת בה.</string>
-    <string name="settings_card_removed_override_info">גובר על הבחירה של כל כרטיס. בחרו \"כל כרטיס מחליט\" כדי לחזור להגדרה של כל כרטיס.\n\nעצירה: הכרטיס מסתיים, והמסך חוזר להמתין לכרטיס.\nהשהיה: המוזיקה מחכה; החזירו את הכרטיס כדי להמשיך.\nהמשך ניגון: שום דבר לא משתנה.</string>
+    <string name="settings_card_removed_override_info">גובר על הבחירה של כל כרטיס. בחרו \"כל כרטיס מחליט\" כדי לחזור להגדרה של כל כרטיס.\n\nעצירה: הכרטיס מסתיים, והמסך חוזר להמתין לכרטיס. כרטיסים שמוגדרים \"להמשיך\" ממשיכים מאותו מקום כשמקישים אותם שוב.\nהמשך ניגון: שום דבר לא משתנה.</string>
     <string name="settings_group_new_cards">כרטיסים חדשים מתחילים עם</string>
     <string name="settings_group_new_cards_info">רק לכרטיסים שתיצרו מעכשיו. כל כרטיס אפשר לשנות בהגדרות שלו.</string>
     <string name="settings_external_apps_info">Spotify, YouTube, Audible ואחרות מנגנות באפליקציה שלהן.</string>
     <string name="editor_play_options_title">איך הוא מנגן</string>
     <string name="editor_play_options_info">אפשר להשאיר כמו שזה. תמיד אפשר לשנות.</string>
     <string name="editor_resume_info">להמשיך: מהמקום שבו נעצר. מתאים לספרי שמע ולפודקאסטים.\n\nמההתחלה: בכל פעם מהשיר הראשון. מתאים למוזיקה.</string>
-    <string name="editor_lifted_info">עצירה: הרמת הכרטיס מסיימת את הניגון, כמו להוריד תקליט.\n\nהשהיה: המוזיקה מחכה; החזירו את הכרטיס כדי להמשיך.\n\nהמשך ניגון: הכרטיס רק מפעיל את המוזיקה, והיא ממשיכה גם בלעדיו.</string>
+    <string name="editor_lifted_info">עצירה: הרמת הכרטיס מסיימת את הניגון, כמו להוריד תקליט. החזרה תוך כמה שניות ממשיכה; אחרי זה, \"בהצמדה הבאה\" קובע אם להמשיך או להתחיל מההתחלה.\n\nהמשך ניגון: הכרטיס רק מפעיל את המוזיקה, והיא ממשיכה גם בלעדיו.</string>
     <string name="editor_lifted_overridden">כרגע בהגדרות ← %1$s יש בחירה אחת לכל הכרטיסים, ולכן הבחירה הזו ממתינה.</string>
     <string name="editor_shuffle_info">סדר אחר בכל פעם שמצמידים את הכרטיס.</string>
     <!-- How do I… guides -->
@@ -1144,7 +1143,7 @@
     <string name="gs_card_face_t">זו המדבקה שלו</string>
     <string name="gs_card_face_b">BoopBox מכין אותה מהתמונה ומהשם של הכרטיס, מוכנה להדפסה ולהדבקה. אפשר להקיש עליה בכל זמן אחר כדי לשנות אותה.</string>
     <string name="gs_card_lifted_t">מה קורה כשמרימים את הכרטיס?</string>
-    <string name="gs_card_lifted_b">השהיה: הרמת הכרטיס היא הפסקה קצרה, והחזרתו ממשיכה. מתאים לרוב הכרטיסים.\nעצירה: הרמה פירושה סיום, ושום דבר לא נשאר ממתין. מתאים לשירים קצרים.\nהמשך ניגון: הכרטיס רק מתחיל את הניגון. מתאים לשעת השינה ולסיפורים ארוכים, כדי שאפשר יהיה להניח את הכרטיס בצד.</string>
+    <string name="gs_card_lifted_b">עצירה: הרמה פירושה סיום. עם \"להמשיך\" (בשלב הבא) הניגון ממשיך מאותו מקום כשמחזירים את הכרטיס. מתאים לרוב הכרטיסים.\nהמשך ניגון: הכרטיס רק מתחיל את הניגון. מתאים לשעת השינה ולסיפורים ארוכים, כדי שאפשר יהיה להניח את הכרטיס בצד.</string>
     <string name="gs_card_resume_t">ומה בהצמדה הבאה?</string>
     <string name="gs_card_resume_b">להמשיך מתאים לסיפורים ולפודקאסטים. מההתחלה מתאים למוזיקה.</string>
     <string name="gs_card_rest_t">השאר יכול לחכות</string>
@@ -1153,7 +1152,7 @@
     <string name="gs_play_same_t">הצמדה חוזרת של הכרטיס המתנגן משהה אותו</string>
     <string name="gs_play_same_b">הצמדה נוספת ממשיכה לנגן. מתחת: אם התמונה נשארת על המסך, וגרירה כדי לזוז בתוך השיר.</string>
     <string name="gs_play_lifted_t">כשמרימים כרטיס</string>
-    <string name="gs_play_lifted_b">לכל כרטיס יש בחירה משלו: עצירה, השהיה או המשך ניגון. כאן אפשר לקבוע בחירה אחת לכל הכרטיסים, וכמה זמן יש להחזיר כרטיס שהחליק.</string>
+    <string name="gs_play_lifted_b">לכל כרטיס יש בחירה משלו: עצירה או המשך ניגון. כאן אפשר לקבוע בחירה אחת לכל הכרטיסים, וכמה זמן יש להחזיר כרטיס שהחליק.</string>
     <string name="gs_play_new_t">עם מה כרטיסים חדשים מתחילים</string>
     <string name="gs_play_new_b">רק לכרטיסים שתיצרו מעכשיו. כל כרטיס שומר את הבחירה שלו בהגדרות שלו.</string>
     <string name="gs_play_apps_t">כרטיסים שפותחים אפליקציה אחרת</string>
