@@ -136,7 +136,7 @@
     <string name="settings_status_night_light_bedtime">night light bedtime</string>
     <string name="settings_status_all_set">All set</string>
     <string name="settings_status_to_fix">%1$d to fix</string>
-    <string name="settings_status_help">Controls, tips, troubleshooting</string>
+    <string name="settings_status_help">Guides, troubleshooting</string>
 
     <!-- SettingsScreen: mini player and sleep menu -->
     <string name="settings_mini_sleep_after_song">🌙 after this song</string>
@@ -317,18 +317,6 @@
     <string name="setup_later_hint">You can change any of these later in Settings → Permissions.</string>
 
     <!-- SettingsScreen: Help section -->
-    <string name="settings_help_player_title">Player</string>
-    <string name="settings_help_player_body">Tap the middle = play / pause. Hold the middle = stop. Top = louder, bottom = quieter. Right = next song, left = previous song. Single-song cards ignore left / right.</string>
-    <string name="settings_help_cards_title">Cards</string>
-    <string name="settings_help_cards_body">Any NFC thing works: blank NTAG stickers, old hotel key cards, Amiibo, transit cards. Only the card\'s ID is used unless you choose \"Write to card\" to share it.</string>
-    <string name="settings_help_pictures_title">Pictures</string>
-    <string name="settings_help_pictures_body">Every song gets its own picture: album art, a yotoicons.com pixel icon, or a generated pixel creature. Pick them per track in the card editor.</string>
-    <string name="settings_help_songs_title">Songs in one file or video</string>
-    <string name="settings_help_songs_body">File cards: \"Split into songs\" finds the pauses. YouTube cards: the video\'s chapters or description tracklist are read automatically.</string>
-    <string name="settings_help_apps_title">Spotify / YouTube / Audible</string>
-    <string name="settings_help_apps_body">They open in their own app; BoopBox comes back on top and controls them. YouTube (and free YouTube Music) stops when its app isn\'t on screen. Audible opens the book and BoopBox presses play; if it doesn\'t start, press play once in Audible.</string>
-    <string name="settings_help_gear_title">Getting here</string>
-    <string name="settings_help_gear_body">Double-tap the faded gear in the top-right corner of the player. With the child lock on, this is the only way out.</string>
     <!-- Help → Troubleshooting -->
     <string name="diag_title">Troubleshooting</string>
     <string name="diag_info">Something not working as it should? Send a report to whoever is helping you. It holds this phone\'s model and Android version, BoopBox\'s settings, your card names and the last 100 things the app did (cards tapped and lifted, playback started and paused). It stays on this phone until you send it.</string>

@@ -1381,20 +1381,6 @@ private fun LazyListScope.permissionsSection(settings: AppSettings, nfc: NfcStat
 }
 
 private fun LazyListScope.helpSection() {
-    val tips = listOf(
-        R.string.settings_help_player_title to R.string.settings_help_player_body,
-        R.string.settings_help_cards_title to R.string.settings_help_cards_body,
-        R.string.settings_help_pictures_title to R.string.settings_help_pictures_body,
-        R.string.settings_help_songs_title to R.string.settings_help_songs_body,
-        R.string.settings_help_apps_title to R.string.settings_help_apps_body,
-        R.string.settings_help_gear_title to R.string.settings_help_gear_body
-    )
-    items(tips) { (title, body) ->
-        Column {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
     item(key = "troubleshooting") { TroubleshootingGroup() }
 }
 
