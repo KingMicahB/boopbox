@@ -136,7 +136,7 @@
     <string name="settings_status_night_light_bedtime">night light bedtime</string>
     <string name="settings_status_all_set">All set</string>
     <string name="settings_status_to_fix">%1$d to fix</string>
-    <string name="settings_status_help">Controls, tips</string>
+    <string name="settings_status_help">Controls, tips, troubleshooting</string>
 
     <!-- SettingsScreen: mini player and sleep menu -->
     <string name="settings_mini_sleep_after_song">🌙 after this song</string>
@@ -329,6 +329,21 @@
     <string name="settings_help_apps_body">They open in their own app; BoopBox comes back on top and controls them. YouTube (and free YouTube Music) stops when its app isn\'t on screen. Audible opens the book and BoopBox presses play; if it doesn\'t start, press play once in Audible.</string>
     <string name="settings_help_gear_title">Getting here</string>
     <string name="settings_help_gear_body">Double-tap the faded gear in the top-right corner of the player. With the child lock on, this is the only way out.</string>
+    <!-- Help → Troubleshooting -->
+    <string name="diag_title">Troubleshooting</string>
+    <string name="diag_info">Something not working as it should? Send a report to whoever is helping you. It holds this phone\'s model and Android version, BoopBox\'s settings, your card names and the last 100 things the app did (cards tapped and lifted, playback started and paused). It stays on this phone until you send it.</string>
+    <string name="diag_send_report">Send report</string>
+    <string name="diag_send_report_note">Phone details, settings and recent events, as a text file</string>
+    <string name="diag_show_report">Show report</string>
+    <plurals name="diag_events">
+        <item quantity="one">%1$d event logged</item>
+        <item quantity="other">%1$d events logged</item>
+    </plurals>
+    <string name="diag_clear">Clear events</string>
+    <string name="diag_cleared">Events cleared</string>
+    <string name="diag_close">Close</string>
+    <string name="diag_report_subject">BoopBox troubleshooting report</string>
+    <string name="diag_send_failed">Couldn\'t send the report: %1$s</string>
 
     <!-- ==== 30_editor.en.xml ==== -->
     <!-- Card editor: card types (Category enum) -->

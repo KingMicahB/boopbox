@@ -1390,6 +1390,7 @@ private fun LazyListScope.helpSection() {
             Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    item(key = "troubleshooting") { TroubleshootingGroup() }
 }
 
 // ---------------------------------------------------------------- building blocks

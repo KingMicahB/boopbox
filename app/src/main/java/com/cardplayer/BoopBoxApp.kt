@@ -8,6 +8,7 @@ import com.cardplayer.data.PendingCardRepository
 import com.cardplayer.data.PositionStore
 import com.cardplayer.data.Recordings
 import com.cardplayer.data.SettingsRepository
+import com.cardplayer.diag.DiagLog
 import com.cardplayer.playback.CarLink
 import com.cardplayer.playback.PlayerController
 import kotlin.concurrent.thread
@@ -25,6 +26,8 @@ class BoopBoxApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        DiagLog.init(this)
+        DiagLog.log("APP", "started")
         Plus.init(this)
         player = PlayerController(this, cards, settings, positions)
         CarLink.start(this)

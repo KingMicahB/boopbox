@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.cardplayer.diag.DiagLog
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.core.app.NotificationManagerCompat
@@ -289,21 +290,30 @@ class PlayerController(
     /** The card the toddler is listening to was lifted off; act after the grace period. */
     fun onCardRemoved(uid: String) {
         val s = settings.value
-        val card = currentCard?.takeIf { it.uid == uid } ?: return
+        val card = currentCard?.takeIf { it.uid == uid }
+        if (card == null) {
+            DiagLog.log("LIFT", "$uid lifted: not the playing card (${currentCard?.uid ?: "none"}), ignored")
+            return
+        }
         cardOnPhone = false
         // In the car a card slides off the phone on every bump: carry on, and expect it straight back.
         if (s.carIgnoreCardLift && CarLink.connected) {
             cancelRemoval()
             liftIgnoredAt = SystemClock.elapsedRealtime()
+            DiagLog.log("LIFT", "$uid lifted: ignored, car screen connected")
             return
         }
         val mode = card.removedMode(s)
+        DiagLog.log("LIFT", "$uid lifted: mode=$mode grace=${s.cardRemovedGraceSeconds}s")
         if (mode == "nothing") return
         cancelRemoval()
         val r = Runnable {
             removalRunnable = null
             if (currentCard?.uid == uid) {
+                DiagLog.log("PLAY", "$mode after lift of $uid")
                 if (mode == "stop") stop() else pause()
+            } else {
+                DiagLog.log("LIFT", "$uid grace over: another card playing now, nothing done")
             }
         }
         removalRunnable = r
@@ -330,6 +340,7 @@ class PlayerController(
         cardOnPhone = tapped && card.removedMode(s) != "nothing"
         // Card lifted and put straight back: just keep going.
         if (removalRunnable != null && cur?.uid == card.uid) {
+            DiagLog.log("PLAY", "${card.uid} put back within grace: keeps playing")
             cancelRemoval()
             return
         }
@@ -338,7 +349,10 @@ class PlayerController(
         liftIgnoredAt = 0L
         if (tapped && liftedAt > 0L && cur?.uid == card.uid && _nowPlaying.value != null &&
             SystemClock.elapsedRealtime() - liftedAt < maxOf(s.cardRemovedGraceSeconds, 3) * 1000L
-        ) return
+        ) {
+            DiagLog.log("PLAY", "${card.uid} back in the car: keeps playing")
+            return
+        }
         // The card already playing in another app, seen again: NFC reader mode restarts every time we come back
         // to the front, so a card left on the phone "taps" again. Relaunching the app would bounce between the
         // two forever (and a toggle would pause it on every return).
@@ -347,10 +361,12 @@ class PlayerController(
             return
         }
         if (s.sameCardToggles && cur?.uid == card.uid && _nowPlaying.value != null) {
+            DiagLog.log("PLAY", "${card.uid} tapped again: toggle play/pause")
             togglePlayPause()
             return
         }
         startAt = null
+        DiagLog.log("PLAY", "start ${card.uid} tapped=$tapped lift=${card.removedMode(s)}")
         startCard(card)
     }
 

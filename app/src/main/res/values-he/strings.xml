@@ -136,7 +136,7 @@
     <string name="settings_status_night_light_bedtime">אור לילה בשעת שינה</string>
     <string name="settings_status_all_set">הכול מוכן</string>
     <string name="settings_status_to_fix">%1$d לתיקון</string>
-    <string name="settings_status_help">שליטה, טיפים</string>
+    <string name="settings_status_help">שליטה, טיפים, פתרון בעיות</string>
 
     <!-- SettingsScreen: mini player and sleep menu -->
     <string name="settings_mini_sleep_after_song">🌙 אחרי השיר הזה</string>
@@ -333,6 +333,23 @@
     <string name="settings_help_apps_body">הן נפתחות באפליקציה שלהן; BoopBox חוזר לחזית ושולט בהן. YouTube (ו-YouTube Music החינמי) נעצר כשהאפליקציה שלו לא על המסך. ב-Audible הספר נפתח ו-BoopBox לוחץ על ניגון; אם הוא לא מתחיל, לחצו על ניגון פעם אחת ב-Audible.</string>
     <string name="settings_help_gear_title">איך מגיעים לכאן</string>
     <string name="settings_help_gear_body">הקישו פעמיים על גלגל השיניים הדהוי בפינה העליונה של הנגן. כשנעילת הילדים פעילה, זו הדרך היחידה לצאת.</string>
+    <!-- Help → Troubleshooting -->
+    <string name="diag_title">פתרון בעיות</string>
+    <string name="diag_info">משהו לא עובד כמו שצריך? שלחו דוח למי שעוזר לכם. הוא כולל את דגם הטלפון וגרסת האנדרואיד, את ההגדרות של BoopBox, את שמות הכרטיסים ואת 100 הפעולות האחרונות של האפליקציה (כרטיסים שהונחו והורמו, ניגון שהתחיל ונעצר). הוא נשאר בטלפון עד שתשלחו אותו.</string>
+    <string name="diag_send_report">שליחת דוח</string>
+    <string name="diag_send_report_note">פרטי הטלפון, ההגדרות והאירועים האחרונים, כקובץ טקסט</string>
+    <string name="diag_show_report">הצגת הדוח</string>
+    <plurals name="diag_events">
+        <item quantity="one">אירוע אחד נרשם</item>
+        <item quantity="two">שני אירועים נרשמו</item>
+        <item quantity="many">%1$d אירועים נרשמו</item>
+        <item quantity="other">%1$d אירועים נרשמו</item>
+    </plurals>
+    <string name="diag_clear">מחיקת האירועים</string>
+    <string name="diag_cleared">האירועים נמחקו</string>
+    <string name="diag_close">סגירה</string>
+    <string name="diag_report_subject">דוח פתרון בעיות של BoopBox</string>
+    <string name="diag_send_failed">לא הצלחנו לשלוח את הדוח: %1$s</string>
 
     <!-- ==== 30_editor.he.xml ==== -->
     <!-- Card editor: card types (Category enum) -->
