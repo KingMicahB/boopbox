@@ -122,6 +122,8 @@ import com.cardplayer.data.PodcastFeed
 import com.cardplayer.data.PodcastMode
 import com.cardplayer.data.Recordings
 import com.cardplayer.data.SourceType
+import com.cardplayer.ui.tour.TourTargets
+import com.cardplayer.ui.tour.tourTarget
 import com.cardplayer.link.ArtworkSearch
 import com.cardplayer.link.LinkResolver
 import com.cardplayer.link.YotoStore
@@ -959,7 +961,9 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                 ) {
                     Button(
                         onClick = { buildCardOrComplain()?.let { saveAndLeave(it) } },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .tourTarget(TourTargets.EDITOR_SAVE)
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
@@ -999,6 +1003,7 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                     val stickerCd = stringResource(R.string.editor_sticker_cd)
                     Box(
                         modifier = Modifier
+                            .tourTarget(TourTargets.EDITOR_STICKER)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable(onClickLabel = stringResource(R.string.sticker_maker_title)) { showStickerMaker = true }
                             .semantics { contentDescription = stickerCd }
@@ -1639,7 +1644,8 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                     }
                 }
             }
-            playSection()
+            // "What does it play?" in the first-card guide: the whole section stays usable (type, file, link…).
+            Column(Modifier.tourTarget(TourTargets.EDITOR_TYPE), verticalArrangement = Arrangement.spacedBy(14.dp)) { playSection() }
 
             val looksSection: @Composable ColumnScope.() -> Unit = {
                 // The card's own picture is chosen in the sticker maker (the sticker at the top of the editor).
@@ -1666,6 +1672,7 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                 }
                 val editable = category == Category.PLAYLIST
                 if (tracks.size > 1 || (editable && tracks.isNotEmpty())) {
+                    Box(Modifier.tourTarget(TourTargets.EDITOR_TRACKS)) {
                     ContentGroup(
                         title = stringResource(if (editable) R.string.editor_tracks_songs_title else R.string.editor_tracks_each_title),
                         info = stringResource(R.string.editor_tracks_note)
@@ -1811,6 +1818,7 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                         if (tracks.size > 80) {
                             Text(stringResource(R.string.editor_first_80), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    }
                     }
                 }
             }

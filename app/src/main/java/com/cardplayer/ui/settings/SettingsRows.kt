@@ -164,12 +164,13 @@ internal fun SettingRow(
 internal fun SwitchSetting(
     title: String,
     checked: Boolean,
+    modifier: Modifier = Modifier,
     note: String? = null,
     info: String? = null,
     leading: (@Composable () -> Unit)? = null,
     onChange: (Boolean) -> Unit
 ) {
-    SettingRow(title = title, note = note, info = info, onClick = { onChange(!checked) }, leading = leading) {
+    SettingRow(title = title, modifier = modifier, note = note, info = info, onClick = { onChange(!checked) }, leading = leading) {
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }

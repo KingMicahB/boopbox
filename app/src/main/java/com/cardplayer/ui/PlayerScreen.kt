@@ -114,6 +114,8 @@ import com.cardplayer.link.YouTubeChapters
 import com.cardplayer.playback.NowPlaying
 import com.cardplayer.ui.settings.PasswordPromptDialog
 import com.cardplayer.ui.settings.SettingsLock
+import com.cardplayer.ui.tour.TourTargets
+import com.cardplayer.ui.tour.tourTarget
 import com.cardplayer.ui.theme.Berry
 import com.cardplayer.ui.theme.Ink
 import com.cardplayer.ui.theme.NightText
@@ -575,6 +577,7 @@ fun PlayerScreen(viewModel: MainViewModel) {
                 .safeTopPadding()
                 .padding(12.dp)
                 .size(60.dp)
+                .tourTarget(TourTargets.GEAR)
                 .alpha(if (noCards) 0.9f else 0.3f)
                 .pointerInput(settings.gearTaps, settings.settingsPasswordHash, settings.zoneHaptics) {
                     val open = {
@@ -801,6 +804,7 @@ private fun IdleContent(
             Box(
                 modifier = Modifier
                     .size(logoSize)
+                    .tourTarget(TourTargets.LOGO)
                     .then(
                         if (logoHoldMs == null) Modifier else Modifier.pointerInput(logoHoldMs) {
                             awaitEachGesture {
