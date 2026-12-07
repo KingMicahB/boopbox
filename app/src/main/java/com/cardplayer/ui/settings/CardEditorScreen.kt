@@ -437,6 +437,14 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
     var pickedLabel by remember { mutableStateOf<String?>(null) }
     /** A recording is being made right now: saving, leaving and changing the card type wait until it is done. */
     var recordingNow by remember { mutableStateOf(false) }
+    // The first-card guide waits for something to play: a link, a file, a recording or a playlist with something in it.
+    // Once it has stayed chosen for a moment (a link loads its name and picture), the guide moves on.
+    val chosen = !recordingNow && !fetching && (if (category == Category.PLAYLIST) playlist.isNotEmpty() else uri.isNotBlank())
+    LaunchedEffect(chosen, uri, playlist.size) {
+        if (!chosen) return@LaunchedEffect
+        delay(1500)
+        viewModel.tour.signal(TourSignal.done(TourTargets.EDITOR_SOURCE))
+    }
     /** Says so and returns true while a recording is being made. */
     fun busyRecording(): Boolean {
         if (!recordingNow) return false

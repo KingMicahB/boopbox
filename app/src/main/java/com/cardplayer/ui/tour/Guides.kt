@@ -152,11 +152,11 @@ object Guides {
                     "add", TourPlace.SettingsHome, R.string.tour_tap, titleArg = R.string.settings_add_card,
                     target = TourTargets.ADD_CARD, advanceOn = TourSignal.EDITOR, anchor = TourAnchor(0.16f, 0.6f), canSkip = false
                 ),
-                // The whole editor stays usable while the grown-up chooses, and "Next" is theirs to tap when it's chosen.
+                // The whole editor stays usable while they choose; the step moves on once something is chosen.
                 // Saving at any point from here on goes straight to holding the card to the phone.
                 TourStep(
-                    "make", TourPlace.Editor, R.string.gs_card_make_t, R.string.gs_card_make_b, bodyArg = R.string.tour_next,
-                    live = true, jumpOn = TourSignal.PENDING, jumpTo = "hold"
+                    "make", TourPlace.Editor, R.string.gs_card_make_t, R.string.gs_card_make_b,
+                    advanceOn = TourSignal.done(TourTargets.EDITOR_SOURCE), jumpOn = TourSignal.PENDING, jumpTo = "hold"
                 ),
                 // Once the content is chosen, the name and sticker have usually been filled in from it: say so.
                 // The name field stays usable; the sticker doesn't, so a tap can't wander off into the sticker maker.

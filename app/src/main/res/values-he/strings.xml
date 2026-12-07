@@ -1070,7 +1070,7 @@
     <string name="gs_card_choose_make">ליצור כאן, ב־BoopBox</string>
     <string name="gs_card_choose_share">לשלוח שיר מאפליקציה אחרת</string>
     <string name="gs_card_make_t">בחרו מה הכרטיס מנגן</string>
-    <string name="gs_card_make_b">הדביקו קישור, בחרו קובץ, הקליטו את עצמכם או השתמשו ב־Yoto. כשבחרתם, הקישו על \"%1$s\".</string>
+    <string name="gs_card_make_b">הדביקו קישור, בחרו קובץ, הקליטו את עצמכם או השתמשו ב־Yoto. אחרי שבחרתם, המדריך ימשיך מעצמו.</string>
     <string name="gs_card_hold_t">הצמידו כרטיס ריק לגב הטלפון</string>
     <string name="gs_card_hold_b">החזיקו אותו רגע בלי לזוז. לא קורה כלום? הזיזו אותו לאט למעלה ולמטה על הגב.</string>
     <string name="gs_card_done_t">🎉 הכרטיס עובד!</string>

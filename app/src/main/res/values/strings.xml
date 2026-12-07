@@ -1037,7 +1037,7 @@
     <string name="gs_card_choose_make">Make it here in BoopBox</string>
     <string name="gs_card_choose_share">Send a song from another app</string>
     <string name="gs_card_make_t">Choose what this card plays</string>
-    <string name="gs_card_make_b">Paste a link, pick a file, record your voice or use Yoto. When it\'s chosen, tap \"%1$s\".</string>
+    <string name="gs_card_make_b">Paste a link, pick a file, record your voice or use Yoto. Once it\'s chosen, the guide carries on by itself.</string>
     <string name="gs_card_hold_t">Hold a blank card to the back of the phone</string>
     <string name="gs_card_hold_b">Keep it still for a moment. Nothing? Slide it slowly up and down the back.</string>
     <string name="gs_card_done_t">🎉 Your card works!</string>

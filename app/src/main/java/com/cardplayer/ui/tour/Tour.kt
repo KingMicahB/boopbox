@@ -361,6 +361,8 @@ object TourTargets {
     const val EDITOR_SAVE = "editor_save"
     const val EDITOR_STICKER = "editor_sticker"
     const val EDITOR_NAME = "editor_name"
+    /** Not spotlit: the card editor has something to play ([TourSignal.done]). */
+    const val EDITOR_SOURCE = "editor_source"
     const val EDITOR_TRACKS = "editor_tracks"
     const val EDITOR_PICK = "editor_pick"
     const val EDITOR_PLAY_OPTIONS = "editor_play_options"

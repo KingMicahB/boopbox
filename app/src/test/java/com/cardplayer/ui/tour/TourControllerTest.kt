@@ -160,8 +160,8 @@ class TourControllerTest {
         assertEquals("add", stepId)
         tour.signal(TourSignal.EDITOR)
         assertEquals("make", stepId)
-        // Choosing what it plays is theirs to finish ("Next"); then its name and sticker, its own play settings, then saving.
-        tour.next()
+        // Once something to play is chosen it moves on; then its name and sticker, its own play settings, then saving.
+        tour.signal(TourSignal.done(TourTargets.EDITOR_SOURCE))
         assertEquals("name", stepId)
         tour.next()
         assertEquals("face", stepId)
