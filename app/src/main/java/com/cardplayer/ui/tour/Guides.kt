@@ -156,7 +156,7 @@ object Guides {
                 // Saving at any point from here on goes straight to holding the card to the phone.
                 TourStep(
                     "make", TourPlace.Editor, R.string.gs_card_make_t, R.string.gs_card_make_b,
-                    advanceOn = TourSignal.done(TourTargets.EDITOR_SOURCE), jumpOn = TourSignal.PENDING, jumpTo = "hold"
+                    advanceOn = TourSignal.done(TourTargets.EDITOR_SOURCE), low = true, jumpOn = TourSignal.PENDING, jumpTo = "hold"
                 ),
                 // Once the content is chosen, the name and sticker have usually been filled in from it: say so.
                 // The name field stays usable; the sticker doesn't, so a tap can't wander off into the sticker maker.

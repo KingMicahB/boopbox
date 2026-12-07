@@ -255,6 +255,11 @@ fun TourOverlay(running: TourController.Running, total: Int?, registry: TourRegi
         val cramped = hole != null && maxOf(roomAbove, roomBelow) < with(density) { 280.dp.toPx() }
         val safe = WindowInsets.safeDrawing
         val cardModifier = when {
+            // Clear of the top of the screen being used, and of its bottom bar (the editor's Save).
+            hole == null && step.low -> Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(safe)
+                .padding(bottom = 88.dp)
             hole == null && !dim -> Modifier
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(safe)
