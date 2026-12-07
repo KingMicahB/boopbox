@@ -93,8 +93,8 @@ enum class TourArt {
  * @param listIndex the target's item in a settings section's list, to scroll to before it is composed.
  * @param goTo where "Next" (or the awaited signal) leads; null = the following step.
  * @param onlyIf checked as the step comes up; false = passed over (e.g. "open settings" when they're open).
- * @param low true = with no spotlight, the card sits low on the screen (just above a bottom bar), clear of the top
- *   of a screen that is being used while the step shows.
+ * @param compact true = a small card (smaller words, "your turn" beside Skip), for a step shown over the top of a
+ *   screen that is being used: it stays clear of what is to be used.
  */
 data class TourStep(
     val id: String,
@@ -120,7 +120,7 @@ data class TourStep(
     val jumpOn: String? = null,
     val jumpTo: String? = null,
     val needsTarget: Boolean = false,
-    val low: Boolean = false,
+    val compact: Boolean = false,
     val onlyIf: (TourContext) -> Boolean = { true }
 ) {
     val hand: TourGesture get() = gesture ?: if (target != null && advanceOn != null) TourGesture.TAP else TourGesture.NONE

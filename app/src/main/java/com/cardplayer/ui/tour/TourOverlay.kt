@@ -255,11 +255,6 @@ fun TourOverlay(running: TourController.Running, total: Int?, registry: TourRegi
         val cramped = hole != null && maxOf(roomAbove, roomBelow) < with(density) { 280.dp.toPx() }
         val safe = WindowInsets.safeDrawing
         val cardModifier = when {
-            // Clear of the top of the screen being used, and of its bottom bar (the editor's Save).
-            hole == null && step.low -> Modifier
-                .align(Alignment.BottomCenter)
-                .windowInsetsPadding(safe)
-                .padding(bottom = 88.dp)
             hole == null && !dim -> Modifier
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(safe)
@@ -458,9 +453,9 @@ private fun TourCard(running: TourController.Running, total: Int?, actions: Tour
                 }
             }
             Column(Modifier.fillMaxWidth().padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(title, style = if (step.compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 if (body != null) {
-                    Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(body, style = if (step.compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 step.art?.let { TourArtwork(it, Modifier.padding(top = 4.dp)) }
                 if (step.choices.isNotEmpty()) {
@@ -475,7 +470,7 @@ private fun TourCard(running: TourController.Running, total: Int?, actions: Tour
                     }
                 }
                 // Waiting for the real thing to be used: say so, or the card looks stuck.
-                if (waits) {
+                if (waits && !step.compact) {
                     Text(stringResource(R.string.tour_your_turn), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -491,7 +486,15 @@ private fun TourCard(running: TourController.Running, total: Int?, actions: Tour
                     if (canGoBack) {
                         TextButton(onClick = actions.back, colors = quiet, contentPadding = snug, modifier = Modifier.offset(x = (-10).dp)) { Text(stringResource(R.string.tour_back)) }
                     }
-                    Spacer(Modifier.weight(1f))
+                    // A small card says "your turn" on the buttons' line, not one of its own.
+                    if (waits && step.compact) {
+                        Text(
+                            stringResource(R.string.tour_your_turn),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f).align(Alignment.CenterVertically)
+                        )
+                    } else Spacer(Modifier.weight(1f))
                     if (canSkipPart) {
                         TextButton(onClick = actions.skipPart, colors = quiet, contentPadding = snug) { Text(stringResource(R.string.tour_skip_part)) }
                     }
