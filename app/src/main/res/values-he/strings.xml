@@ -126,9 +126,8 @@
     <string name="settings_status_volume_off">הגבלת עוצמה כבויה</string>
     <string name="settings_status_volume_limit">הגבלת עוצמה %1$d%%</string>
     <string name="settings_status_child_lock_on">נעילת ילדים פעילה</string>
-    <string name="settings_status_new_cards_stop">כרטיסים חדשים: הרמה = עצירה</string>
-    <string name="settings_status_new_cards_pause">כרטיסים חדשים: הרמה = השהיה</string>
-    <string name="settings_status_new_cards_keep">כרטיסים חדשים: הרמה = המשך ניגון</string>
+    <string name="settings_status_password_on">הוגדרה סיסמה</string>
+    <string name="settings_status_password_off">אין סיסמה</string>
     <string name="settings_status_sleep_running">טיימר שינה פועל</string>
     <string name="settings_status_bedtime_hours">שעת שינה %1$s–%2$s</string>
     <string name="settings_status_follows_phone">כמו הטלפון</string>
@@ -980,4 +979,70 @@
     <string name="settings_section_plus_blurb">כרטיסים ללא הגבלה ותוספות להורים</string>
     <string name="settings_status_plus_on">פועל, תודה!</string>
     <string name="settings_status_plus_off">גרסה חינמית</string>
+
+    <!-- How do I… guides -->
+    <string name="tour_back">הקודם</string>
+    <string name="tour_next">הבא</string>
+    <string name="tour_done">סיום</string>
+    <string name="tour_end">עצירת המדריך</string>
+    <string name="tour_skip_step">דלגו על השלב</string>
+    <string name="tour_skip_part">דלגו על החלק</string>
+    <string name="tour_plus_preview">תצוגה של Plus</string>
+    <string name="tour_get_plus">לקבלת Plus</string>
+    <string name="tour_maybe_later">אולי אחר כך</string>
+    <string name="tour_show_me">הראו לי</string>
+    <string name="tour_no_thanks">לא תודה</string>
+    <string name="guides_title">הראו לי איך</string>
+    <string name="guides_group_start">צעדים ראשונים</string>
+    <string name="guides_group_safe">שומרים על בטיחות</string>
+    <string name="guides_group_yours">להפוך את זה לשלכם</string>
+    <string name="guides_group_bedtime">שעת שינה</string>
+    <string name="guides_group_cards">כרטיסים</string>
+    <string name="guides_done">בוצע</string>
+    <string name="guides_needs_card">קודם צרו כרטיס</string>
+    <string name="guides_new">חדש</string>
+    <string name="guides_plus_title">זו תכונה של Plus</string>
+    <string name="guides_plus_body">רוצים לראות איך היא עובדת?</string>
+    <string name="guide_find">איפה המדריכים?</string>
+    <string name="guide_first_card">איך יוצרים את הכרטיס הראשון?</string>
+    <string name="guide_player">איך הילד משתמש בנגן?</string>
+    <string name="guide_settings">איך נכנסים להגדרות?</string>
+    <string name="guide_safe">איך נותנים את הטלפון לילד בבטחה?</string>
+    <string name="guide_sleep">איך מגדירים טיימר שינה ומנורת לילה?</string>
+    <string name="guide_bedtime_hours">איך מגדירים שעות שינה?</string>
+    <string name="guide_pictures">איך נותנים לכל שיר תמונה משלו?</string>
+    <string name="guide_sticker">איך יוצרים מדבקה לכרטיס?</string>
+    <string name="guide_design_sticker">איך מעצבים מדבקה משלי?</string>
+    <string name="guide_share">איך משתפים כרטיס עם המשפחה?</string>
+    <string name="guide_backup">איך מגבים את הכרטיסים?</string>
+    <string name="guide_shelf">איך מנגנים כרטיס כשהוא לא איתי?</string>
+    <string name="guide_split">איך מפצלים קובץ אחד לשירים?</string>
+    <string name="gp_password">הגדרת קוד PIN להגדרות</string>
+    <string name="gp_lock">נעילת הטלפון ל-BoopBox בלבד</string>
+    <string name="gp_volume">הגבלת עוצמת קול</string>
+    <string name="gp_grip">התעלמות מידיים שמחזיקות</string>
+    <string name="gs_safe_unpin_t">כאן מבטלים את הנעילה מתי שרוצים</string>
+    <string name="gs_card_share_t">שתפו שיר מ־Spotify, YouTube…</string>
+    <string name="gs_find_hello_t">רוצים עזרה?</string>
+    <string name="gs_find_list_t">המדריכים שלכם</string>
+    <string name="gs_card_choose_t">שתי דרכים ליצור כרטיס</string>
+    <string name="gs_card_choose_make">יצירה ב-BoopBox</string>
+    <string name="gs_card_choose_share">שיתוף מאפליקציה אחרת</string>
+    <string name="gs_card_type_t">מה הוא מנגן?</string>
+    <string name="gs_card_hold_t">הצמידו כרטיס לטלפון</string>
+    <string name="gs_card_done_t">🎉 הכרטיס עובד!</string>
+    <string name="gs_pictures_t">תמונה לכל שיר</string>
+    <string name="gs_design_open_t">פתיחת יוצר המדבקות</string>
+    <string name="gs_share_icon_t">כפתור השיתוף</string>
+    <string name="gs_share_receive_t">בטלפון שלהם</string>
+    <string name="gs_shelf_use_t">ואז לחיצה ארוכה על הלוגו</string>
+    <string name="gs_split_open_t">פתחו כרטיס בהגדרות ← כרטיסים</string>
+    <string name="gs_split_find_t">הקישו על ✂️ פיצול או קיצור</string>
+    <string name="gs_split_adjust_t">גררו את הקצוות ושמרו</string>
+    <plurals name="guides_steps">
+        <item quantity="one">שלב אחד</item>
+        <item quantity="two">%d שלבים</item>
+        <item quantity="many">%d שלבים</item>
+        <item quantity="other">%d שלבים</item>
+    </plurals>
 </resources>

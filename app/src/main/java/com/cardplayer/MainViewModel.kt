@@ -24,6 +24,11 @@ import com.cardplayer.link.SharedLink
 import com.cardplayer.sticker.StickerRenderer
 import com.cardplayer.sticker.StickerSource
 import com.cardplayer.sticker.StickerStore
+import com.cardplayer.ui.settings.SettingsLock
+import com.cardplayer.ui.tour.TourContext
+import com.cardplayer.ui.tour.TourController
+import com.cardplayer.ui.tour.TourPrefs
+import com.cardplayer.ui.tour.TourSignal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -160,6 +165,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.positions.clear(card.uid)
         _notices.tryEmit(Notice(app.getString(R.string.msg_card_set_up, card.displayName(app))))
         app.player.playCard(card)
+        tour.signal(TourSignal.CARD_READY)
     }
 
     /** "Keep": leave the used card as it is, and ignore it until a different card is tapped. */
@@ -185,6 +191,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.player.messages,
         Plus.messages.map { Notice(it) }
     )
+
+    // ---- Guided tour
+
+    /** The walk round the app (first run, "you've got Plus", or taken again from Settings → Help). */
+    val tour = TourController(application).apply {
+        TourPrefs.load(application)
+        setContextSource(
+            source = {
+                TourContext(
+                    onPlayer = _screen.value == Screen.Player,
+                    onEditor = _screen.value is Screen.Editor,
+                    settingsLocked = SettingsLock.isLocked(app.settings.settings.value),
+                    hasCards = app.cards.cards.value.isNotEmpty(),
+                    plus = Plus.isActive,
+                    childLock = app.settings.settings.value.childLock
+                )
+            },
+            gearTapsSource = { app.settings.settings.value.gearTaps }
+        )
+    }
 
     // ---- BoopBox Plus
 
@@ -361,6 +387,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _unknownCard.value = null
                     _notices.tryEmit(Notice(app.getString(R.string.msg_card_set_up, pushed.displayName(app))))
                     app.player.playCard(pushed)
+                    tour.signal(TourSignal.CARD_READY)
                 } else {
                     _unknownCard.value = uid
                 }

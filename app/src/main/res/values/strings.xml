@@ -126,9 +126,8 @@
     <string name="settings_status_volume_off">Volume limit off</string>
     <string name="settings_status_volume_limit">Volume limit %1$d%%</string>
     <string name="settings_status_child_lock_on">Child lock on</string>
-    <string name="settings_status_new_cards_stop">New cards: off = stop</string>
-    <string name="settings_status_new_cards_pause">New cards: off = pause</string>
-    <string name="settings_status_new_cards_keep">New cards: off = keep playing</string>
+    <string name="settings_status_password_on">Password set</string>
+    <string name="settings_status_password_off">No password</string>
     <string name="settings_status_sleep_running">Sleep timer running</string>
     <string name="settings_status_bedtime_hours">Bedtime %1$s–%2$s</string>
     <string name="settings_status_follows_phone">Follows phone</string>
@@ -943,4 +942,68 @@
     <string name="settings_section_plus_blurb">Unlimited cards and grown-up extras</string>
     <string name="settings_status_plus_on">On, thank you!</string>
     <string name="settings_status_plus_off">Free version</string>
+
+    <!-- How do I… guides -->
+    <string name="tour_back">Back</string>
+    <string name="tour_next">Next</string>
+    <string name="tour_done">Done</string>
+    <string name="tour_end">Stop the guide</string>
+    <string name="tour_skip_step">Skip this step</string>
+    <string name="tour_skip_part">Skip this part</string>
+    <string name="tour_plus_preview">Plus preview</string>
+    <string name="tour_get_plus">Get Plus</string>
+    <string name="tour_maybe_later">Maybe later</string>
+    <string name="tour_show_me">Show me</string>
+    <string name="tour_no_thanks">No thanks</string>
+    <string name="guides_title">Show me how</string>
+    <string name="guides_group_start">Getting started</string>
+    <string name="guides_group_safe">Keeping it safe</string>
+    <string name="guides_group_yours">Make it yours</string>
+    <string name="guides_group_bedtime">Bedtime</string>
+    <string name="guides_group_cards">Cards</string>
+    <string name="guides_done">Done</string>
+    <string name="guides_needs_card">Make a card first</string>
+    <string name="guides_new">NEW</string>
+    <string name="guides_plus_title">This is a Plus feature</string>
+    <string name="guides_plus_body">Want to see how it works?</string>
+    <string name="guide_find">Where are the guides?</string>
+    <string name="guide_first_card">How do I make my first card?</string>
+    <string name="guide_player">How does my child use the player?</string>
+    <string name="guide_settings">How do I get into settings?</string>
+    <string name="guide_safe">How do I hand my phone to my child safely?</string>
+    <string name="guide_sleep">How do I set a sleep timer and night light?</string>
+    <string name="guide_bedtime_hours">How do I set bedtime hours?</string>
+    <string name="guide_pictures">How do I give each song its own picture?</string>
+    <string name="guide_sticker">How do I make a sticker for my card?</string>
+    <string name="guide_design_sticker">How do I design my own sticker?</string>
+    <string name="guide_share">How do I share a card with family?</string>
+    <string name="guide_backup">How do I back up my cards?</string>
+    <string name="guide_shelf">How do I play a card when I don\'t have it?</string>
+    <string name="guide_split">How do I split one file into songs?</string>
+    <string name="gp_password">Set a settings PIN</string>
+    <string name="gp_lock">Lock your phone to just BoopBox</string>
+    <string name="gp_volume">Set a volume limit</string>
+    <string name="gp_grip">Ignore resting hands</string>
+    <string name="gs_safe_unpin_t">Let yourself back out here</string>
+    <string name="gs_card_share_t">Share a song from Spotify, YouTube…</string>
+    <string name="gs_find_hello_t">Want some help?</string>
+    <string name="gs_find_list_t">Your guides</string>
+    <string name="gs_card_choose_t">Two ways to make a card</string>
+    <string name="gs_card_choose_make">Make it in BoopBox</string>
+    <string name="gs_card_choose_share">Share from another app</string>
+    <string name="gs_card_type_t">What does it play?</string>
+    <string name="gs_card_hold_t">Hold a card to the phone</string>
+    <string name="gs_card_done_t">🎉 Your card works!</string>
+    <string name="gs_pictures_t">A picture for each song</string>
+    <string name="gs_design_open_t">Open the sticker maker</string>
+    <string name="gs_share_icon_t">The share button</string>
+    <string name="gs_share_receive_t">On their phone</string>
+    <string name="gs_shelf_use_t">Then hold the logo</string>
+    <string name="gs_split_open_t">Open a card in Settings → Cards</string>
+    <string name="gs_split_find_t">Tap ✂️ Split or trim</string>
+    <string name="gs_split_adjust_t">Drag the edges, then Save</string>
+    <plurals name="guides_steps">
+        <item quantity="one">%d step</item>
+        <item quantity="other">%d steps</item>
+    </plurals>
 </resources>

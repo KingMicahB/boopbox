@@ -15,6 +15,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,6 +123,14 @@ import com.cardplayer.data.BoopFile
 import com.cardplayer.data.Card as CardModel
 import com.cardplayer.playback.NowPlaying
 import com.cardplayer.ui.CardArtwork
+import com.cardplayer.ui.tour.GuideList
+import com.cardplayer.ui.tour.Guides
+import com.cardplayer.ui.tour.TourPrefs
+import com.cardplayer.ui.tour.TourPlace
+import com.cardplayer.ui.tour.TourSignal
+import com.cardplayer.ui.tour.TourTargets
+import com.cardplayer.ui.tour.tourTarget
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import com.cardplayer.ui.CardSticker
 import com.cardplayer.ui.PauseIcon
 import com.cardplayer.ui.PlusLockedRow
@@ -187,6 +198,29 @@ fun SettingsScreen(viewModel: MainViewModel) {
         viewModel.debugSettingsShown()
     }
     BackHandler(enabled = section != null) { section = null }
+
+    // The guides: tell them which section is open and what got set (steps wait on these), and open the section a step needs.
+    val tourRunning by viewModel.tour.running.collectAsStateWithLifecycle()
+    val tourStep = tourRunning?.step
+    // A Plus guide watched by a free install: the Plus parts show for it, untouchable under the guide.
+    val previewing = tourRunning?.preview == true
+    LaunchedEffect(section) { viewModel.tour.signal(TourSignal.section(section?.name)) }
+    val passwordSet = SettingsLock.isLocked(settings)
+    LaunchedEffect(passwordSet) { if (passwordSet) viewModel.tour.signal(TourSignal.PASSWORD_SET) }
+    LaunchedEffect(settings.childLock) { if (settings.childLock) viewModel.tour.signal(TourSignal.CHILD_LOCK_ON) }
+    LaunchedEffect(tourStep?.id, tourRunning?.guide?.id) {
+        when (val place = tourStep?.place) {
+            TourPlace.SettingsHome -> {
+                adding = false
+                section = null
+            }
+            is TourPlace.Section -> {
+                adding = false
+                section = Section.entries.firstOrNull { it.name == place.name } ?: section
+            }
+            else -> Unit
+        }
+    }
 
     val boopPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.receiveBoop(uri)
@@ -265,15 +299,10 @@ fun SettingsScreen(viewModel: MainViewModel) {
         Section.PLAYBACK -> if (settings.volumeCapPercent >= 100) stringResource(R.string.settings_status_volume_off) else stringResource(R.string.settings_status_volume_limit, settings.volumeCapPercent)
         Section.ACCOUNTS -> stringResource(if (yotoTokens != null) R.string.settings_status_yoto_connected else R.string.settings_status_yoto_not_connected) +
             " · " + stringResource(R.string.settings_podcasts_using, cacheMb)
+        // What's in Safety itself: the password and the child lock. (What a lifted card does lives in Playback.)
         Section.SAFETY -> listOfNotNull(
-            if (settings.childLock) stringResource(R.string.settings_status_child_lock_on) else null,
-            stringResource(
-                when (settings.cardRemovedMode) {
-                    "stop" -> R.string.settings_status_new_cards_stop
-                    "pause" -> R.string.settings_status_new_cards_pause
-                    else -> R.string.settings_status_new_cards_keep
-                }
-            )
+            stringResource(if (SettingsLock.isLocked(settings)) R.string.settings_status_password_on else R.string.settings_status_password_off),
+            if (settings.childLock) stringResource(R.string.settings_status_child_lock_on) else null
         ).joinToString(" · ")
         Section.BEDTIME -> listOf(
             when {
@@ -311,7 +340,10 @@ fun SettingsScreen(viewModel: MainViewModel) {
                     windowInsets = WindowInsets.barsAndCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     title = { Text(stringResource(current?.titleRes ?: R.string.settings_title)) },
                     navigationIcon = {
-                        IconButton(onClick = { if (current == null) viewModel.goToPlayer() else section = null }) {
+                        IconButton(
+                            onClick = { if (current == null) viewModel.goToPlayer() else section = null },
+                            modifier = Modifier.tourTarget(TourTargets.BACK)
+                        ) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(if (current == null) R.string.settings_back_to_player else R.string.settings_back_to_settings))
                         }
                     }
@@ -320,7 +352,9 @@ fun SettingsScreen(viewModel: MainViewModel) {
             floatingActionButton = {
                 if (current == null || current == Section.CARDS) {
                     ExtendedFloatingActionButton(
-                        onClick = { adding = true },
+                        // "How do I make my first card?" is making one here: straight into the editor.
+                        onClick = { if (tourStep?.target == TourTargets.ADD_CARD && tourStep.advanceOn != null) viewModel.openNewCard() else adding = true },
+                        modifier = Modifier.tourTarget(TourTargets.ADD_CARD),
                         icon = { Icon(Icons.Default.Add, contentDescription = null) },
                         text = { Text(stringResource(R.string.settings_add_card)) }
                     )
@@ -339,21 +373,44 @@ fun SettingsScreen(viewModel: MainViewModel) {
                 bottom = padding.calculateBottomPadding() + 96.dp
             )
             if (current == null) {
+                // Once Plus is bought there is nothing left to sell: drop its tile. Debug builds keep it for the pretend switch.
+                val sections = Section.entries.filter { it != Section.PLUS || !plus || Plus.canPretend }
+                val gridState = rememberLazyGridState()
+                // A tour step pointing at a tile further down: bring that tile into view first.
+                LaunchedEffect(tourStep?.target) {
+                    val target = tourStep?.target ?: return@LaunchedEffect
+                    val index = sections.indexOfFirst { TourTargets.tile(it.name) == target }
+                    if (index < 0) return@LaunchedEffect
+                    if (target == TourTargets.tile(Section.HELP.name)) {
+                        // Finding Help: show the way down, slowly, from the top of settings to the bottom.
+                        gridState.scrollToItem(0)
+                        delay(600)
+                        var guard = 0
+                        while (gridState.canScrollForward && guard++ < 12) {
+                            val step = gridState.layoutInfo.viewportSize.height * 0.5f
+                            gridState.animateScrollBy(step, tween(durationMillis = 900, easing = LinearEasing))
+                        }
+                    } else {
+                        gridState.animateScrollToItem(index)
+                    }
+                }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(m.columns),
+                    state = gridState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = contentPadding,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Once Plus is bought there is nothing left to sell: drop its tile. Debug builds keep it for the pretend switch.
-                    val sections = Section.entries.filter { it != Section.PLUS || !plus || Plus.canPretend }
                     items(sections, key = { it.name }) { s ->
                         SectionTile(
                             section = s,
                             status = statusFor(s),
                             attention = s == Section.PERMISSIONS && permissionsToFix > 0,
-                            onClick = { section = s }
+                            // Safety's lock is open until settings have a password.
+                            emoji = if (s == Section.SAFETY && !passwordSet) "🔓" else s.emoji,
+                            onClick = { section = s },
+                            modifier = Modifier.tourTarget(TourTargets.tile(s.name))
                         )
                     }
                 }
@@ -369,6 +426,14 @@ fun SettingsScreen(viewModel: MainViewModel) {
                                 listState.scrollToItem(asked.second)
                             }
                             debugRow = null
+                        }
+                    }
+                    // A guide pointing at a row further down: scroll to it, so it gets drawn and can be lit up.
+                    LaunchedEffect(tourStep?.id, current) {
+                        val index = tourStep?.listIndex ?: return@LaunchedEffect
+                        if ((tourStep.place as? TourPlace.Section)?.name == current.name) {
+                            delay(150)
+                            listState.animateScrollToItem(index)
                         }
                     }
                     val page: @Composable () -> Unit = {
@@ -387,15 +452,27 @@ fun SettingsScreen(viewModel: MainViewModel) {
                             Section.PLAYBACK -> playbackSection(settings, viewModel)
                             Section.ACCOUNTS -> accountsSection(settings, viewModel)
                             Section.SAFETY -> safetySection(settings, viewModel)
-                            Section.BEDTIME -> bedtimeSection(settings, plus, viewModel)
+                            Section.BEDTIME -> bedtimeSection(settings, plus || previewing, viewModel)
                             Section.LOOK -> lookSection(settings, viewModel)
                             Section.PERMISSIONS -> permissionsSection(settings, nfc, overlayGranted, mediaAccess, context)
-                            Section.HELP -> helpSection()
+                            Section.HELP -> {
+                                item(key = "guides") {
+                                    val seen by TourPrefs.seen.collectAsStateWithLifecycle()
+                                    GuideList(
+                                        plus = plus,
+                                        hasCards = cards.isNotEmpty(),
+                                        seen = seen,
+                                        onStart = { guide, preview, part -> viewModel.tour.start(guide.id, preview = preview, atPart = part) },
+                                        modifier = Modifier.tourTarget(TourTargets.GUIDE_LIST)
+                                    )
+                                }
+                                helpSection()
+                            }
                         }
                     }
                     }
                     // The Card Shelf is part of Plus: a free install sees its page, blurred, under the way to get it.
-                    if (current == Section.PICKER && !plus) {
+                    if (current == Section.PICKER && !plus && !previewing) {
                         PlusGate(
                             what = stringResource(R.string.plus_gate_shelf),
                             detail = stringResource(R.string.plus_gate_shelf_detail),
@@ -479,20 +556,20 @@ private fun MiniPlayer(np: NowPlaying, pixel: Boolean, viewModel: MainViewModel)
 // ---------------------------------------------------------------- hub tiles
 
 @Composable
-private fun SectionTile(section: Section, status: String, attention: Boolean, onClick: () -> Unit) {
+private fun SectionTile(section: Section, status: String, attention: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, emoji: String = section.emoji) {
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(
             containerColor = if (attention) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // The Card Shelf has no emoji that looks like it: its tile shows a few cards fanned out, drawn here.
-            if (section == Section.PICKER) FannedCards(Modifier.size(40.dp)) else Text(section.emoji, fontSize = 32.sp)
+            if (section == Section.PICKER) FannedCards(Modifier.size(40.dp)) else Text(emoji, fontSize = 32.sp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(section.titleRes), style = MaterialTheme.typography.titleMedium)
@@ -602,7 +679,11 @@ private fun LazyListScope.cardsSection(
     }
     items(shown, key = { it.uid }) { card ->
         val context = LocalContext.current
+        val first = card.uid == shown.firstOrNull()?.uid
         CardRow(
+            // The first card is the one the guides point at ("tap a card", "the share icon").
+            modifier = if (first) Modifier.tourTarget(TourTargets.FIRST_CARD) else Modifier,
+            shareModifier = if (first) Modifier.tourTarget(TourTargets.FIRST_CARD_SHARE) else Modifier,
             card = card,
             pixel = settings.pixelArt,
             artSize = m.artSize,
@@ -671,6 +752,7 @@ private fun LazyListScope.pickerSection(cards: List<CardModel>, settings: AppSet
     item {
         SettingsGroup {
             SwitchSetting(
+                modifier = Modifier.tourTarget(TourTargets.SHELF),
                 title = stringResource(R.string.settings_logo_picker_title),
                 info = stringResource(R.string.settings_logo_picker_subtitle),
                 checked = settings.holdLogoToPick
@@ -784,6 +866,7 @@ private fun LazyListScope.playbackSection(settings: AppSettings, viewModel: Main
     item {
         SettingsGroup(stringResource(R.string.settings_group_player)) {
             SettingRow(
+                modifier = Modifier.tourTarget(TourTargets.VOLUME),
                 title = if (settings.volumeCapPercent >= 100) stringResource(R.string.settings_volume_limit_off) else stringResource(R.string.settings_volume_limit_percent, settings.volumeCapPercent),
                 below = {
                     SettingSlider(value = settings.volumeCapPercent.toFloat(), valueRange = 20f..100f, steps = 15) { v -> viewModel.updateSettings { it.copy(volumeCapPercent = v.roundToInt()) } }
@@ -933,6 +1016,7 @@ private fun LazyListScope.accountsSection(settings: AppSettings, viewModel: Main
         }
         SettingsGroup(title = stringResource(R.string.settings_backup_title), info = stringResource(R.string.settings_backup_body)) {
             SettingRow(
+                modifier = Modifier.tourTarget(TourTargets.BACKUP),
                 title = stringResource(R.string.settings_backup_save),
                 onClick = if (busy) null else ({ saver.launch(Backup.fileName()) })
             )
@@ -980,14 +1064,16 @@ private fun LazyListScope.safetySection(settings: AppSettings, viewModel: MainVi
         val locked = SettingsLock.isLocked(settings)
         SettingsGroup(stringResource(R.string.settings_group_lock)) {
             SwitchSetting(
+                modifier = Modifier.tourTarget(TourTargets.CHILD_LOCK),
                 title = stringResource(R.string.settings_child_lock_title),
                 info = stringResource(R.string.settings_child_lock_subtitle),
                 checked = settings.childLock
             ) { v -> viewModel.updateSettings { it.copy(childLock = v) } }
             if (settings.childLock) {
-                SettingRow(title = stringResource(R.string.settings_unpin_now), onClick = { viewModel.player.hooks?.setChildLock(false) })
+                SettingRow(modifier = Modifier.tourTarget(TourTargets.UNPIN), title = stringResource(R.string.settings_unpin_now), onClick = { viewModel.player.hooks?.setChildLock(false) })
             }
             SettingRow(
+                modifier = Modifier.tourTarget(TourTargets.PASSWORD),
                 title = stringResource(R.string.settings_password_title),
                 note = stringResource(if (locked) R.string.settings_on else R.string.settings_off),
                 info = stringResource(if (locked) R.string.settings_password_on else R.string.settings_password_off)
@@ -1021,6 +1107,7 @@ private fun LazyListScope.safetySection(settings: AppSettings, viewModel: MainVi
     item {
         SettingsGroup(stringResource(R.string.settings_group_touch)) {
             SettingRow(
+                modifier = Modifier.tourTarget(TourTargets.GRIP),
                 title = stringResource(R.string.settings_grip_title),
                 note = stringResource(R.string.settings_grip_short),
                 info = stringResource(R.string.settings_grip_body),
@@ -1065,6 +1152,7 @@ private fun LazyListScope.bedtimeSection(settings: AppSettings, plus: Boolean, v
         }
         SettingsGroup {
             SettingRow(
+                modifier = Modifier.tourTarget(TourTargets.SLEEP),
                 title = state,
                 info = stringResource(R.string.settings_sleep_hint),
                 below = {
@@ -1086,6 +1174,7 @@ private fun LazyListScope.bedtimeSection(settings: AppSettings, plus: Boolean, v
                 LockedRow(stringResource(R.string.settings_bedtime_hours)) { viewModel.showPaywall(PlusReason.BEDTIME) }
             } else {
                 SwitchSetting(
+                    modifier = Modifier.tourTarget(TourTargets.BEDTIME_HOURS),
                     title = stringResource(R.string.settings_bedtime_use),
                     note = if (!settings.bedtimeEnabled) null else stringResource(if (Bedtime.isBedtime(settings)) R.string.settings_bedtime_now else R.string.settings_bedtime_not_now),
                     info = stringResource(R.string.settings_bedtime_hours_hint),
@@ -1115,6 +1204,7 @@ private fun LazyListScope.bedtimeSection(settings: AppSettings, plus: Boolean, v
     item {
         SettingsGroup {
             SettingRow(
+                modifier = Modifier.tourTarget(TourTargets.NIGHT_LIGHT),
                 title = stringResource(R.string.settings_night_light),
                 below = {
                     Segments(
@@ -1419,13 +1509,15 @@ private fun CardRow(
     onClick: () -> Unit,
     onShare: () -> Unit,
     onPlay: () -> Unit,
+    modifier: Modifier = Modifier,
+    shareModifier: Modifier = Modifier,
     extra: @Composable () -> Unit = {}
 ) {
     val context = LocalContext.current
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -1464,7 +1556,7 @@ private fun CardRow(
                 }
                 extra()
             }
-            IconButton(onClick = onShare) {
+            IconButton(onClick = onShare, modifier = shareModifier) {
                 Icon(Icons.Default.Share, contentDescription = stringResource(R.string.editor_send_boop), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = onPlay) {
