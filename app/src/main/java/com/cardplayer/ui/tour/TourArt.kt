@@ -61,7 +61,7 @@ fun TourArtwork(art: TourArt, modifier: Modifier = Modifier) {
     val box = modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(16.dp))
-        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.55f))
         .padding(horizontal = 12.dp, vertical = 10.dp)
     when (art) {
         TourArt.PLAYER_ZONES -> PlayerZones(box)

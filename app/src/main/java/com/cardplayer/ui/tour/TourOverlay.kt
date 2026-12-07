@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -418,9 +419,13 @@ private fun TourCard(running: TourController.Running, total: Int?, actions: Tour
         else -> stringResource(step.bodyRes)
     }
 
+    // Its own tone and an orange edge: on a live step nothing is dimmed, and a card in the app's own surface colour
+    // read as one more box of the screen it sits on.
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
         shadowElevation = 12.dp,
         modifier = modifier
     ) {
