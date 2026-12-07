@@ -80,6 +80,10 @@ enum class TourArt {
  * @param skipTo where "Skip" leads on a step that waits, when that isn't simply the next step.
  * @param skipLabelRes what "Skip" is called on this step ("I don't have a card yet"). 0 = "Skip".
  * @param ends true = the guide ends here, whatever steps follow in the list.
+ * @param jumpOn / jumpTo a [TourSignal] that takes the guide from this step straight to step [jumpTo], whatever the
+ *   step itself is waiting for: saving the card early, half way through hearing about its settings.
+ * @param needsTarget true = a step about something not every screen has (a row some cards don't show): when its
+ *   target isn't there, the guide passes over it.
  * @param gesture the hand over the target; null = a tap when the step waits for the target to be used, else none.
  * @param art a moving picture on the card.
  * @param part for a guide in parts ("How do I hand my phone to my child safely?"): the part's name, which can be skipped.
@@ -111,6 +115,9 @@ data class TourStep(
     val skipTo: String? = null,
     @param:StringRes val skipLabelRes: Int = 0,
     val ends: Boolean = false,
+    val jumpOn: String? = null,
+    val jumpTo: String? = null,
+    val needsTarget: Boolean = false,
     val onlyIf: (TourContext) -> Boolean = { true }
 ) {
     val hand: TourGesture get() = gesture ?: if (target != null && advanceOn != null) TourGesture.TAP else TourGesture.NONE
@@ -208,7 +215,12 @@ class TourController(context: Context) {
     /** Moves on when the step was waiting for [signal]. Nothing starts a guide but the grown-up (and the first launch). */
     fun signal(signal: String) {
         val r = _running.value ?: return
-        if (!r.preview && r.step.advanceOn == signal) next()
+        if (r.preview) return
+        val jump = r.step.jumpTo?.takeIf { r.step.jumpOn == signal }?.let { id -> r.steps.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+        when {
+            jump != null -> moveTo(r.copy(index = jump, history = r.history + r.index), forward = true)
+            r.step.advanceOn == signal -> next()
+        }
     }
 
     /**
@@ -348,5 +360,12 @@ object TourTargets {
     const val EDITOR_STICKER = "editor_sticker"
     const val EDITOR_TRACKS = "editor_tracks"
     const val EDITOR_PICK = "editor_pick"
+    const val EDITOR_PLAY_OPTIONS = "editor_play_options"
+    const val EDITOR_LIFTED = "editor_lifted"
+    const val EDITOR_RESUME = "editor_resume"
+    const val PLAY_SAME_CARD = "play_same_card"
+    const val PLAY_LIFTED = "play_lifted"
+    const val PLAY_NEW_CARDS = "play_new_cards"
+    const val PLAY_OTHER_APPS = "play_other_apps"
     fun tile(section: String) = "tile:$section"
 }

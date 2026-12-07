@@ -297,13 +297,25 @@ fun SettingsScreen(viewModel: MainViewModel) {
             cards.count { it.showInPicker },
             cards.size
         )
-        Section.PLAYBACK -> if (settings.volumeCapPercent >= 100) stringResource(R.string.settings_status_volume_off) else stringResource(R.string.settings_status_volume_limit, settings.volumeCapPercent)
+        // The one rule here that changes what every card does.
+        Section.PLAYBACK -> stringResource(
+            R.string.settings_status_lifted,
+            stringResource(
+                when (settings.cardRemovedOverride) {
+                    "stop" -> R.string.settings_card_removed_stop
+                    "pause" -> R.string.settings_card_removed_pause
+                    "nothing" -> R.string.settings_card_removed_keep
+                    else -> R.string.settings_card_removed_override_none
+                }
+            )
+        )
         Section.ACCOUNTS -> stringResource(if (yotoTokens != null) R.string.settings_status_yoto_connected else R.string.settings_status_yoto_not_connected) +
             " · " + stringResource(R.string.settings_podcasts_using, cacheMb)
-        // What's in Safety itself: the password and the child lock. (What a lifted card does lives in Playback.)
+        // What's in Safety itself: the password, the child lock, the volume limit. (What a lifted card does lives in Playback.)
         Section.SAFETY -> listOfNotNull(
             stringResource(if (SettingsLock.isLocked(settings)) R.string.settings_status_password_on else R.string.settings_status_password_off),
-            if (settings.childLock) stringResource(R.string.settings_status_child_lock_on) else null
+            if (settings.childLock) stringResource(R.string.settings_status_child_lock_on) else null,
+            if (settings.volumeCapPercent < 100) stringResource(R.string.settings_status_volume_limit, settings.volumeCapPercent) else null
         ).joinToString(" · ")
         Section.BEDTIME -> listOf(
             when {
@@ -865,32 +877,22 @@ private fun LazyListScope.plusSection(plus: Boolean, cardCount: Int, viewModel: 
 }
 
 private fun LazyListScope.playbackSection(settings: AppSettings, viewModel: MainViewModel) {
-    item {
-        SettingsGroup(stringResource(R.string.settings_group_player)) {
-            SettingRow(
-                modifier = Modifier.tourTarget(TourTargets.VOLUME),
-                title = if (settings.volumeCapPercent >= 100) stringResource(R.string.settings_volume_limit_off) else stringResource(R.string.settings_volume_limit_percent, settings.volumeCapPercent),
-                below = {
-                    SettingSlider(value = settings.volumeCapPercent.toFloat(), valueRange = 20f..100f, steps = 15) { v -> viewModel.updateSettings { it.copy(volumeCapPercent = v.roundToInt()) } }
-                }
-            )
-            SwitchSetting(
-                title = stringResource(R.string.settings_keep_screen_on),
-                checked = settings.keepScreenOn
-            ) { v -> viewModel.updateSettings { it.copy(keepScreenOn = v) } }
-        }
+    val liftModes: @Composable () -> List<Pair<String, String>> = {
+        listOf(
+            "stop" to stringResource(R.string.settings_card_removed_stop),
+            "pause" to stringResource(R.string.settings_card_removed_pause),
+            "nothing" to stringResource(R.string.settings_card_removed_keep)
+        )
     }
+    // Rules for every card, while one plays.
     item {
-        SettingsGroup(stringResource(R.string.settings_section_cards_title)) {
+        SettingsGroup(stringResource(R.string.settings_group_while_playing)) {
             SwitchSetting(
+                modifier = Modifier.tourTarget(TourTargets.PLAY_SAME_CARD),
                 title = stringResource(R.string.settings_same_card_title),
+                info = stringResource(R.string.settings_same_card_info),
                 checked = settings.sameCardToggles
             ) { v -> viewModel.updateSettings { it.copy(sameCardToggles = v) } }
-            SwitchSetting(
-                title = stringResource(R.string.settings_default_resume_title),
-                info = stringResource(R.string.settings_default_resume_subtitle),
-                checked = settings.defaultResume
-            ) { v -> viewModel.updateSettings { it.copy(defaultResume = v) } }
             // Picture-only (Safety) turns the drag off along with the other zones.
             if (!settings.pictureOnly) {
                 SwitchSetting(
@@ -899,63 +901,91 @@ private fun LazyListScope.playbackSection(settings: AppSettings, viewModel: Main
                     checked = settings.dragToScrub
                 ) { v -> viewModel.updateSettings { it.copy(dragToScrub = v) } }
             }
+            SwitchSetting(
+                title = stringResource(R.string.settings_keep_screen_on),
+                info = stringResource(R.string.settings_keep_screen_on_info),
+                checked = settings.keepScreenOn
+            ) { v -> viewModel.updateSettings { it.copy(keepScreenOn = v) } }
         }
     }
+    // Rules for every card, when one comes off the phone. (What each card does itself is in its editor.)
     item {
-        SettingsGroup(stringResource(R.string.settings_group_card_lifted)) {
-            val modes = listOf(
-                "stop" to stringResource(R.string.settings_card_removed_stop),
-                "pause" to stringResource(R.string.settings_card_removed_pause),
-                "nothing" to stringResource(R.string.settings_card_removed_keep)
-            )
-            SettingRow(
-                title = stringResource(R.string.settings_card_removed_title),
-                info = stringResource(R.string.settings_card_removed_hint),
-                below = {
-                    Segments(options = modes, selected = settings.cardRemovedMode) { mode -> viewModel.updateSettings { it.copy(cardRemoved = mode) } }
-                }
-            )
-            SettingRow(title = stringResource(R.string.settings_card_removed_override_title)) {
-                ValueMenu(
-                    options = listOf<Pair<String?, String>>(null to stringResource(R.string.settings_card_removed_override_none)) + modes,
-                    selected = settings.cardRemovedOverride
-                ) { mode -> viewModel.updateSettings { it.copy(cardRemovedOverride = mode) } }
-            }
-            SettingRow(
-                title = stringResource(R.string.settings_card_removed_grace_title, settings.cardRemovedGraceSeconds),
-                info = stringResource(R.string.settings_card_removed_grace, settings.cardRemovedGraceSeconds),
-                below = {
-                    SettingSlider(value = settings.cardRemovedGraceSeconds.toFloat(), valueRange = 1f..30f, steps = 28) { v -> viewModel.updateSettings { it.copy(cardRemovedGraceSeconds = v.roundToInt()) } }
-                }
-            )
-            SwitchSetting(
-                title = stringResource(R.string.settings_car_card_lift_title),
-                info = stringResource(R.string.settings_car_card_lift_subtitle),
-                checked = settings.carIgnoreCardLift
-            ) { v -> viewModel.updateSettings { it.copy(carIgnoreCardLift = v) } }
-        }
-    }
-    item {
-        SettingsGroup(stringResource(R.string.settings_external_apps)) {
-            SwitchSetting(
-                title = stringResource(R.string.settings_return_title),
-                info = stringResource(R.string.settings_return_subtitle),
-                checked = settings.returnToApp
-            ) { v -> viewModel.updateSettings { it.copy(returnToApp = v) } }
-            if (settings.returnToApp) {
-                val secs = settings.returnAfterSeconds
+        Box(Modifier.tourTarget(TourTargets.PLAY_LIFTED)) {
+            SettingsGroup(stringResource(R.string.settings_group_card_lifted)) {
                 SettingRow(
-                    title = if (secs <= 0) stringResource(R.string.settings_return_now) else stringResource(R.string.settings_return_after, secs),
+                    title = stringResource(R.string.settings_card_removed_override_title),
+                    info = stringResource(R.string.settings_card_removed_override_info)
+                ) {
+                    ValueMenu(
+                        options = listOf<Pair<String?, String>>(null to stringResource(R.string.settings_card_removed_override_none)) + liftModes(),
+                        selected = settings.cardRemovedOverride
+                    ) { mode -> viewModel.updateSettings { it.copy(cardRemovedOverride = mode) } }
+                }
+                SettingRow(
+                    title = stringResource(R.string.settings_card_removed_grace_title, settings.cardRemovedGraceSeconds),
+                    info = stringResource(R.string.settings_card_removed_grace),
                     below = {
-                        SettingSlider(value = secs.toFloat(), valueRange = 0f..10f, steps = 9) { v -> viewModel.updateSettings { it.copy(returnAfterSeconds = v.roundToInt()) } }
+                        SettingSlider(value = settings.cardRemovedGraceSeconds.toFloat(), valueRange = 1f..30f, steps = 28) { v -> viewModel.updateSettings { it.copy(cardRemovedGraceSeconds = v.roundToInt()) } }
+                    }
+                )
+                SwitchSetting(
+                    title = stringResource(R.string.settings_car_card_lift_title),
+                    info = stringResource(R.string.settings_car_card_lift_subtitle),
+                    checked = settings.carIgnoreCardLift
+                ) { v -> viewModel.updateSettings { it.copy(carIgnoreCardLift = v) } }
+            }
+        }
+    }
+    // Only what a new card starts with: every card has these two in its own editor, under the same names.
+    item {
+        Box(Modifier.tourTarget(TourTargets.PLAY_NEW_CARDS)) {
+            SettingsGroup(title = stringResource(R.string.settings_group_new_cards), info = stringResource(R.string.settings_group_new_cards_info)) {
+                SettingRow(
+                    title = stringResource(R.string.editor_lifted_short),
+                    info = stringResource(R.string.editor_lifted_info),
+                    below = {
+                        Segments(options = liftModes(), selected = settings.cardRemovedMode) { mode -> viewModel.updateSettings { it.copy(cardRemoved = mode) } }
+                    }
+                )
+                SettingRow(
+                    title = stringResource(R.string.editor_tap_again_short),
+                    info = stringResource(R.string.editor_resume_info),
+                    below = {
+                        Segments(
+                            options = listOf(
+                                true to stringResource(R.string.editor_resume_continue_short),
+                                false to stringResource(R.string.editor_resume_restart_short)
+                            ),
+                            selected = settings.defaultResume
+                        ) { v -> viewModel.updateSettings { it.copy(defaultResume = v) } }
                     }
                 )
             }
-            SwitchSetting(
-                title = stringResource(R.string.settings_stop_autoplay_title),
-                info = stringResource(R.string.settings_stop_autoplay_subtitle),
-                checked = settings.stopExternalAutoplay
-            ) { v -> viewModel.updateSettings { it.copy(stopExternalAutoplay = v) } }
+        }
+    }
+    item {
+        Box(Modifier.tourTarget(TourTargets.PLAY_OTHER_APPS)) {
+            SettingsGroup(title = stringResource(R.string.settings_external_apps), info = stringResource(R.string.settings_external_apps_info)) {
+                SwitchSetting(
+                    title = stringResource(R.string.settings_return_title),
+                    info = stringResource(R.string.settings_return_subtitle),
+                    checked = settings.returnToApp
+                ) { v -> viewModel.updateSettings { it.copy(returnToApp = v) } }
+                if (settings.returnToApp) {
+                    val secs = settings.returnAfterSeconds
+                    SettingRow(
+                        title = if (secs <= 0) stringResource(R.string.settings_return_now) else stringResource(R.string.settings_return_after, secs),
+                        below = {
+                            SettingSlider(value = secs.toFloat(), valueRange = 0f..10f, steps = 9) { v -> viewModel.updateSettings { it.copy(returnAfterSeconds = v.roundToInt()) } }
+                        }
+                    )
+                }
+                SwitchSetting(
+                    title = stringResource(R.string.settings_stop_autoplay_title),
+                    info = stringResource(R.string.settings_stop_autoplay_subtitle),
+                    checked = settings.stopExternalAutoplay
+                ) { v -> viewModel.updateSettings { it.copy(stopExternalAutoplay = v) } }
+            }
         }
     }
 }
@@ -1061,6 +1091,19 @@ private fun LazyListScope.accountsSection(settings: AppSettings, viewModel: Main
 }
 
 private fun LazyListScope.safetySection(settings: AppSettings, viewModel: MainViewModel) {
+    // First, because it is the one every parent wants: how loud it can get.
+    item {
+        SettingsGroup(stringResource(R.string.settings_group_volume)) {
+            SettingRow(
+                modifier = Modifier.tourTarget(TourTargets.VOLUME),
+                title = if (settings.volumeCapPercent >= 100) stringResource(R.string.settings_volume_limit_off) else stringResource(R.string.settings_volume_limit_percent, settings.volumeCapPercent),
+                info = stringResource(R.string.settings_volume_limit_info),
+                below = {
+                    SettingSlider(value = settings.volumeCapPercent.toFloat(), valueRange = 20f..100f, steps = 15) { v -> viewModel.updateSettings { it.copy(volumeCapPercent = v.roundToInt()) } }
+                }
+            )
+        }
+    }
     item {
         var settingPin by remember { mutableStateOf(false) }
         val locked = SettingsLock.isLocked(settings)

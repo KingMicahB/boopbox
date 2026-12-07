@@ -1592,36 +1592,16 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                     }
                     status?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                 }
-                SettingsGroup(stringResource(R.string.settings_section_playback_title)) {
-                    if (!linkType.isExternal) {
-                        SettingRow(
-                            title = stringResource(R.string.editor_tap_again_short),
-                            info = stringResource(R.string.editor_resume_continue) + "\n\n" + stringResource(R.string.editor_resume_restart),
-                            below = {
-                                Segments(
-                                    options = listOf(
-                                        true to stringResource(R.string.editor_resume_continue_short),
-                                        false to stringResource(R.string.editor_resume_restart_short)
-                                    ),
-                                    selected = resume
-                                ) { resume = it }
-                            }
-                        )
-                        SettingRow(title = stringResource(R.string.editor_speed_title), info = stringResource(R.string.editor_speed_note)) {
-                            if (!plus) PlusBadge(Modifier.padding(end = 4.dp))
-                            ValueMenu(
-                                options = listOf(0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f).map { s ->
-                                    s to if (s == 1f) stringResource(R.string.editor_speed_normal) else DecimalFormat("0.##").format(s) + "×"
-                                },
-                                selected = speed
-                            ) { s -> if (plus || s == 1f) speed = s else viewModel.showPaywall(PlusReason.SPEED) }
-                        }
-                    }
-                    if (category != Category.AUDIOBOOK && (linkType == SourceType.LOCAL_FOLDER || linkType == SourceType.PODCAST || linkType == SourceType.PLAYLIST)) {
-                        SwitchSetting(title = stringResource(R.string.editor_shuffle), checked = shuffle) { shuffle = it }
-                    }
+                // How this card plays. Nothing here has to be touched: the first-card guide says so too.
+                Box(Modifier.tourTarget(TourTargets.EDITOR_PLAY_OPTIONS)) {
+                SettingsGroup(title = stringResource(R.string.editor_play_options_title), info = stringResource(R.string.editor_play_options_info)) {
+                    // One choice for every card in Settings → Playback beats this card's own: say so, or it looks broken.
+                    val overridden = appSettings.cardRemovedOverride != null
                     SettingRow(
+                        modifier = Modifier.tourTarget(TourTargets.EDITOR_LIFTED),
                         title = stringResource(R.string.editor_lifted_short),
+                        note = if (overridden) stringResource(R.string.editor_lifted_overridden, stringResource(R.string.settings_section_playback_title)) else null,
+                        info = stringResource(R.string.editor_lifted_info),
                         below = {
                             Segments(
                                 options = listOf(
@@ -1633,6 +1613,36 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                             ) { cardRemoved = it }
                         }
                     )
+                    if (!linkType.isExternal) {
+                        SettingRow(
+                            modifier = Modifier.tourTarget(TourTargets.EDITOR_RESUME),
+                            title = stringResource(R.string.editor_tap_again_short),
+                            info = stringResource(R.string.editor_resume_info),
+                            below = {
+                                Segments(
+                                    options = listOf(
+                                        true to stringResource(R.string.editor_resume_continue_short),
+                                        false to stringResource(R.string.editor_resume_restart_short)
+                                    ),
+                                    selected = resume
+                                ) { resume = it }
+                            }
+                        )
+                    }
+                    if (category != Category.AUDIOBOOK && (linkType == SourceType.LOCAL_FOLDER || linkType == SourceType.PODCAST || linkType == SourceType.PLAYLIST)) {
+                        SwitchSetting(title = stringResource(R.string.editor_shuffle), info = stringResource(R.string.editor_shuffle_info), checked = shuffle) { shuffle = it }
+                    }
+                    if (!linkType.isExternal) {
+                        SettingRow(title = stringResource(R.string.editor_speed_title), info = stringResource(R.string.editor_speed_note)) {
+                            if (!plus) PlusBadge(Modifier.padding(end = 4.dp))
+                            ValueMenu(
+                                options = listOf(0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f).map { s ->
+                                    s to if (s == 1f) stringResource(R.string.editor_speed_normal) else DecimalFormat("0.##").format(s) + "×"
+                                },
+                                selected = speed
+                            ) { s -> if (plus || s == 1f) speed = s else viewModel.showPaywall(PlusReason.SPEED) }
+                        }
+                    }
                     SettingRow(title = stringResource(R.string.editor_sleep_short), info = stringResource(R.string.editor_sleep_note)) {
                         if (!plus) PlusBadge(Modifier.padding(end = 4.dp))
                         ValueMenu(
@@ -1642,6 +1652,7 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                             selected = sleepMinutes
                         ) { mins -> if (plus || mins == 0) sleepMinutes = mins else viewModel.showPaywall(PlusReason.CARD_SLEEP) }
                     }
+                }
                 }
             }
             // "What does it play?" in the first-card guide: the whole section stays usable (type, file, link…).

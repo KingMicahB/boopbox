@@ -160,11 +160,72 @@ class TourControllerTest {
         assertEquals("add", stepId)
         tour.signal(TourSignal.EDITOR)
         assertEquals("make", stepId)
+        // Choosing what it plays is theirs to finish ("Next"); then the card's own play settings, then saving.
+        tour.next()
+        assertEquals("lifted", stepId)
+        tour.next()
+        assertEquals("resume", stepId)
+        tour.next()
+        assertEquals("rest", stepId)
+        tour.next()
+        assertEquals("save", stepId)
         tour.skip()
-        assertEquals("make", stepId)
+        assertEquals("save", stepId)
         // Only a card that was really saved moves it on.
         tour.signal(TourSignal.PENDING)
         assertEquals("hold", stepId)
+    }
+
+    @Test
+    fun savingTheCardEarlyGoesStraightToHoldingIt() {
+        ctx = ctx.copy(onPlayer = false)
+        for (stopAt in listOf("make", "lifted", "resume", "rest")) {
+            tour.start(Guides.FIRST_CARD, atStep = stopAt)
+            assertEquals(stopAt, stepId)
+            tour.signal(TourSignal.PENDING)
+            assertEquals("from $stopAt", "hold", stepId)
+        }
+    }
+
+    @Test
+    fun aCardsPlaySettingsAreAGuideOfTheirOwnToo() {
+        ctx = ctx.copy(onPlayer = false)
+        tour.start("card_play")
+        tour.signal(TourSignal.section("CARDS"))
+        tour.signal(TourSignal.EDITOR)
+        assertEquals("lifted", stepId)
+        // Nothing is being saved here: a card left waiting elsewhere doesn't move it.
+        tour.signal(TourSignal.PENDING)
+        assertEquals("lifted", stepId)
+        tour.next()
+        tour.next()
+        assertEquals("rest", stepId)
+        assertTrue(tour.running.value!!.isLast)
+    }
+
+    @Test
+    fun thePlaybackGuideOnlyLooks() {
+        ctx = ctx.copy(onPlayer = false)
+        tour.start("playback")
+        assertEquals("tile_PLAYBACK", stepId)
+        tour.signal(TourSignal.section("PLAYBACK"))
+        val seen = mutableListOf<String>()
+        while (tour.running.value != null) {
+            val step = tour.running.value!!.step
+            seen += step.id
+            // Next all the way: nothing waits for a setting to be changed, and nothing can be touched.
+            assertNull(step.advanceOn)
+            assertFalse(step.live)
+            assertEquals(TourPlace.Section("PLAYBACK"), step.place)
+            tour.next()
+        }
+        assertEquals(listOf("same", "lifted", "new", "apps"), seen)
+    }
+
+    @Test
+    fun theVolumeLimitIsShownWhereItLives() {
+        val volume = Guides.byId(Guides.SAFE)!!.steps(2).first { it.id == "volume" }
+        assertEquals(TourPlace.Section("SAFETY"), volume.place)
     }
 
     @Test
@@ -239,7 +300,9 @@ class TourControllerTest {
     @Test
     fun theHelpListCountsStepsAsStartedFromSettings() {
         fun count(id: String) = Guides.stepCount(Guides.byId(id)!!)
-        assertEquals(5, count(Guides.FIRST_CARD)) // choose, add, make, hold, done
+        assertEquals(9, count(Guides.FIRST_CARD)) // choose, add, make, lifted, resume, rest, save, hold, done
+        assertEquals(5, count("card_play")) // Cards, a card, lifted, resume, rest
+        assertEquals(5, count("playback"))
         assertEquals(1, count("player"))
         assertEquals(2, count("settings"))
         assertEquals(3, count("sleep"))

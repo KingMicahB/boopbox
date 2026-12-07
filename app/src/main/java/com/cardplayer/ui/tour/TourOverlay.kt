@@ -157,6 +157,14 @@ fun TourOverlay(running: TourController.Running, total: Int?, registry: TourRegi
         ?.let { r -> if (screen == Rect.Zero) r else r.intersect(screen) }
         ?.takeIf { it.width > 1f && it.height > 1f }
     val live = step.live && !running.preview
+    // A step about a row this screen doesn't have (a card that opens another app has no "next time it's tapped"):
+    // given a moment to show up, then passed over.
+    if (step.needsTarget && step.target != null) {
+        LaunchedEffect(running.guide.id, step.id) {
+            delay(900)
+            if (registry.rects[step.target] == null) actions.next()
+        }
+    }
     // A live step with nothing to point at (hold a card to the phone, say): the screen underneath stays usable and clear.
     val dim = !(live && hole == null)
 

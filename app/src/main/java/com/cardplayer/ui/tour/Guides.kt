@@ -46,6 +46,7 @@ object Guides {
     private val sectionTitles = mapOf(
         "CARDS" to R.string.settings_section_cards_title,
         "PICKER" to R.string.settings_section_picker_title,
+        "PLAYBACK" to R.string.settings_section_playback_title,
         "ACCOUNTS" to R.string.settings_section_accounts_title,
         "SAFETY" to R.string.settings_section_safety_title,
         "BEDTIME" to R.string.settings_section_bedtime_title,
@@ -89,6 +90,30 @@ object Guides {
         listIndex = 2
     )
 
+    /**
+     * A card's own play settings, in the editor: what lifting it does, where it starts next time, and that the rest
+     * can wait. Told inside the first-card guide (where saving the card early [jumpTo]s ahead) and as a guide of
+     * their own. The rows stay usable.
+     */
+    private fun playOptions(jumpTo: String? = null): List<TourStep> {
+        val jumpOn = if (jumpTo != null) TourSignal.PENDING else null
+        return listOf(
+            TourStep(
+                "lifted", TourPlace.Editor, R.string.gs_card_lifted_t, R.string.gs_card_lifted_b,
+                target = TourTargets.EDITOR_LIFTED, live = true, jumpOn = jumpOn, jumpTo = jumpTo
+            ),
+            // Cards that open another app don't have this row.
+            TourStep(
+                "resume", TourPlace.Editor, R.string.gs_card_resume_t, R.string.gs_card_resume_b,
+                target = TourTargets.EDITOR_RESUME, live = true, needsTarget = true, jumpOn = jumpOn, jumpTo = jumpTo
+            ),
+            TourStep(
+                "rest", TourPlace.Editor, R.string.gs_card_rest_t, R.string.gs_card_rest_b,
+                target = TourTargets.EDITOR_PLAY_OPTIONS, live = true, jumpOn = jumpOn, jumpTo = jumpTo
+            )
+        )
+    }
+
     /** Gear, Cards, a card: into the editor. */
     private fun intoEditor(gearTaps: Int) = listOf(gear(gearTaps), tile("CARDS"), openCard)
 
@@ -125,10 +150,17 @@ object Guides {
                     "add", TourPlace.SettingsHome, R.string.tour_tap, titleArg = R.string.settings_add_card,
                     target = TourTargets.ADD_CARD, advanceOn = TourSignal.EDITOR, anchor = TourAnchor(0.16f, 0.6f), canSkip = false
                 ),
-                // The whole editor stays usable; the guide moves on when the card is really saved and waiting.
+                // The whole editor stays usable while the grown-up chooses, and "Next" is theirs to tap when it's chosen.
+                // Saving at any point from here on goes straight to holding the card to the phone.
                 TourStep(
-                    "make", TourPlace.Editor, R.string.gs_card_make_t, R.string.gs_card_make_b, bodyArg = R.string.editor_save_then_tap,
-                    advanceOn = TourSignal.PENDING, canSkip = false
+                    "make", TourPlace.Editor, R.string.gs_card_make_t, R.string.gs_card_make_b, bodyArg = R.string.tour_next,
+                    live = true, jumpOn = TourSignal.PENDING, jumpTo = "hold"
+                )
+            ) + playOptions(jumpTo = "hold") + listOf(
+                // The guide moves on when the card is really saved and waiting.
+                TourStep(
+                    "save", TourPlace.Editor, R.string.tour_tap, R.string.gs_card_save_b, titleArg = R.string.editor_save_then_tap,
+                    target = TourTargets.EDITOR_SAVE, advanceOn = TourSignal.PENDING, canSkip = false
                 ),
                 // Either way: the card waits for an NFC card. Only a card that really landed gets "Your card works!".
                 TourStep(
@@ -158,6 +190,19 @@ object Guides {
 
         Guide("player", R.string.guide_player, R.string.guide_player_short, GuideGroup.START) { _ ->
             listOf(TourStep("zones", TourPlace.Player, R.string.gs_player_t, R.string.gs_player_b, art = TourArt.PLAYER_ZONES))
+        },
+
+        // Look, don't touch: a walk round Settings → Playback, one group at a time.
+        Guide("playback", R.string.guide_playback, R.string.guide_playback_short, GuideGroup.START) { taps ->
+            val page = TourPlace.Section("PLAYBACK")
+            listOf(
+                gear(taps),
+                tile("PLAYBACK"),
+                TourStep("same", page, R.string.gs_play_same_t, R.string.gs_play_same_b, target = TourTargets.PLAY_SAME_CARD, listIndex = 0),
+                TourStep("lifted", page, R.string.gs_play_lifted_t, R.string.gs_play_lifted_b, target = TourTargets.PLAY_LIFTED, listIndex = 1),
+                TourStep("new", page, R.string.gs_play_new_t, R.string.gs_play_new_b, target = TourTargets.PLAY_NEW_CARDS, listIndex = 2),
+                TourStep("apps", page, R.string.gs_play_apps_t, R.string.gs_play_apps_b, target = TourTargets.PLAY_OTHER_APPS, listIndex = 3)
+            )
         },
 
         Guide("settings", R.string.guide_settings, R.string.guide_settings_short, GuideGroup.START) { taps ->
@@ -192,12 +237,12 @@ object Guides {
                     part = lock, target = TourTargets.UNPIN, onlyIf = { it.childLock }
                 ),
                 TourStep(
-                    "volume", TourPlace.Section("PLAYBACK"), R.string.gs_safe_volume_t, R.string.gs_safe_volume_b,
-                    part = vol, target = TourTargets.VOLUME, live = true, gesture = TourGesture.SLIDE, anchor = TourAnchor(0.5f, 0.66f)
+                    "volume", TourPlace.Section("SAFETY"), R.string.gs_safe_volume_t, R.string.gs_safe_volume_b,
+                    part = vol, target = TourTargets.VOLUME, live = true, gesture = TourGesture.SLIDE, anchor = TourAnchor(0.5f, 0.66f), listIndex = 0
                 ),
                 TourStep(
                     "grip", TourPlace.Section("SAFETY"), R.string.gs_safe_grip_t, R.string.gs_safe_grip_b, titleArg = R.string.settings_grip_normal,
-                    part = grip, target = TourTargets.GRIP, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW, listIndex = 1
+                    part = grip, target = TourTargets.GRIP, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW, listIndex = 2
                 ),
                 TourStep(
                     "ready", TourPlace.Section("SAFETY"), R.string.gs_safe_ready_t, R.string.gs_safe_ready_b, bodyArg = R.string.settings_section_safety_title
@@ -243,6 +288,10 @@ object Guides {
                 "tracks", TourPlace.Editor, R.string.tour_tap, R.string.gs_pictures_b, titleArg = R.string.editor_pick,
                 target = TourTargets.EDITOR_PICK, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW
             )
+        },
+
+        Guide("card_play", R.string.guide_card_play, R.string.guide_card_play_short, GuideGroup.YOURS, needsCards = true) { taps ->
+            intoEditor(taps) + playOptions()
         },
 
         Guide("sticker", R.string.guide_sticker, R.string.guide_sticker_short, GuideGroup.YOURS, needsCards = true) { taps ->
