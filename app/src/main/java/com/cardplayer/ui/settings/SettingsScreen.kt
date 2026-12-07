@@ -209,6 +209,11 @@ fun SettingsScreen(viewModel: MainViewModel) {
     LaunchedEffect(passwordSet) { if (passwordSet) viewModel.tour.signal(TourSignal.PASSWORD_SET) }
     LaunchedEffect(settings.childLock) { if (settings.childLock) viewModel.tour.signal(TourSignal.CHILD_LOCK_ON) }
     LaunchedEffect(settings.bedtimeEnabled) { if (settings.bedtimeEnabled) viewModel.tour.signal(TourSignal.BEDTIME_ON) }
+    LaunchedEffect(settings.holdLogoToPick) { if (settings.holdLogoToPick) viewModel.tour.signal(TourSignal.done(TourTargets.SHELF)) }
+    // A slider moves on once it has been let go of for a moment, not at its first nudge.
+    TourWhenChanged(settings.volumeCapPercent, settleMs = 1200) { viewModel.tour.signal(TourSignal.done(TourTargets.VOLUME)) }
+    // Bedtime has two times: move on once both have been set (or Skip, to keep one as it is).
+    TourWhenChanged(settings.bedtimeStart to settings.bedtimeEnd, needAll = 2) { viewModel.tour.signal(TourSignal.done(TourTargets.BEDTIME_TIMES)) }
     LaunchedEffect(tourStep?.id, tourRunning?.guide?.id) {
         when (val place = tourStep?.place) {
             TourPlace.SettingsHome -> {
@@ -1050,7 +1055,10 @@ private fun LazyListScope.accountsSection(settings: AppSettings, viewModel: Main
             SettingRow(
                 modifier = Modifier.tourTarget(TourTargets.BACKUP),
                 title = stringResource(R.string.settings_backup_save),
-                onClick = if (busy) null else ({ saver.launch(Backup.fileName()) })
+                onClick = if (busy) null else ({
+                    viewModel.tour.signal(TourSignal.done(TourTargets.BACKUP))
+                    saver.launch(Backup.fileName())
+                })
             )
             SettingRow(
                 title = stringResource(R.string.settings_backup_restore),
@@ -1164,7 +1172,10 @@ private fun LazyListScope.safetySection(settings: AppSettings, viewModel: MainVi
                             "strong" to stringResource(R.string.settings_grip_strong)
                         ),
                         selected = settings.gripGuard
-                    ) { v -> viewModel.updateSettings { it.copy(gripGuard = v) } }
+                    ) { v ->
+                        viewModel.updateSettings { it.copy(gripGuard = v) }
+                        viewModel.tour.signal(TourSignal.done(TourTargets.GRIP))
+                    }
                 }
             )
             SwitchSetting(
@@ -1203,11 +1214,12 @@ private fun LazyListScope.bedtimeSection(settings: AppSettings, plus: Boolean, v
                 below = {
                     // One line that slides sideways, rather than chips wrapping onto a ragged second line.
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val chosen = { viewModel.tour.signal(TourSignal.done(TourTargets.SLEEP)) }
                         FilterChip(selected = sleepEnds == null && !sleepAtEnd, onClick = { viewModel.player.cancelSleep() }, label = { Text(stringResource(R.string.settings_off)) })
                         listOf(15, 30, 45, 60).forEach { mins ->
-                            FilterChip(selected = false, onClick = { viewModel.player.setSleepTimer(mins) }, label = { Text(stringResource(R.string.settings_minutes_short, mins)) })
+                            FilterChip(selected = false, onClick = { viewModel.player.setSleepTimer(mins); chosen() }, label = { Text(stringResource(R.string.settings_minutes_short, mins)) })
                         }
-                        FilterChip(selected = sleepAtEnd, onClick = { viewModel.player.setSleepAtTrackEnd() }, label = { Text(stringResource(R.string.settings_song_end)) })
+                        FilterChip(selected = sleepAtEnd, onClick = { viewModel.player.setSleepAtTrackEnd(); chosen() }, label = { Text(stringResource(R.string.settings_song_end)) })
                     }
                 }
             )
@@ -1262,7 +1274,10 @@ private fun LazyListScope.bedtimeSection(settings: AppSettings, plus: Boolean, v
                             "bedtime" to stringResource(R.string.settings_night_light_bedtime)
                         ),
                         selected = settings.nightLight
-                    ) { mode -> viewModel.updateSettings { it.copy(nightLight = mode) } }
+                    ) { mode ->
+                        viewModel.updateSettings { it.copy(nightLight = mode) }
+                        viewModel.tour.signal(TourSignal.done(TourTargets.NIGHT_LIGHT))
+                    }
                 }
             )
             // Its colour and brightness are Plus.
@@ -1605,3 +1620,20 @@ private fun CardRow(
     }
 }
 
+/**
+ * For guide steps that wait for a setting to be changed: calls [onChanged] when [value] changes after it was first
+ * seen, once it has stayed put for [settleMs]. With [needAll] and a [Pair], only once both halves have changed.
+ */
+@Composable
+internal fun TourWhenChanged(value: Any?, settleMs: Long = 0, needAll: Int = 1, onChanged: () -> Unit) {
+    val first = remember { arrayOf(value) }
+    LaunchedEffect(value) {
+        val start = first[0]
+        val changed = if (needAll == 2 && value is Pair<*, *> && start is Pair<*, *>) {
+            value.first != start.first && value.second != start.second
+        } else value != start
+        if (!changed) return@LaunchedEffect
+        if (settleMs > 0) delay(settleMs)
+        onChanged()
+    }
+}

@@ -148,6 +148,8 @@ object TourSignal {
     const val CHILD_LOCK_ON = "child_lock_on"
     const val BEDTIME_ON = "bedtime_on"
     fun section(name: String?) = "section:" + (name ?: "home")
+    /** The thing a step points at ([TourTargets]) was used: a choice made, a picture picked, the sticker opened. */
+    fun done(target: String) = "done:$target"
 }
 
 /** The guide running right now, if any. Lives in the view model so it survives rotation. */

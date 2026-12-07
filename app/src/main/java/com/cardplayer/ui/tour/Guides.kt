@@ -100,12 +100,14 @@ object Guides {
         return listOf(
             TourStep(
                 "lifted", TourPlace.Editor, R.string.gs_card_lifted_t, R.string.gs_card_lifted_b,
-                target = TourTargets.EDITOR_LIFTED, live = true, jumpOn = jumpOn, jumpTo = jumpTo
+                target = TourTargets.EDITOR_LIFTED, advanceOn = TourSignal.done(TourTargets.EDITOR_LIFTED),
+                gesture = TourGesture.NONE, jumpOn = jumpOn, jumpTo = jumpTo
             ),
             // Cards that open another app don't have this row.
             TourStep(
                 "resume", TourPlace.Editor, R.string.gs_card_resume_t, R.string.gs_card_resume_b,
-                target = TourTargets.EDITOR_RESUME, live = true, needsTarget = true, jumpOn = jumpOn, jumpTo = jumpTo
+                target = TourTargets.EDITOR_RESUME, advanceOn = TourSignal.done(TourTargets.EDITOR_RESUME),
+                gesture = TourGesture.NONE, needsTarget = true, jumpOn = jumpOn, jumpTo = jumpTo
             ),
             TourStep(
                 "rest", TourPlace.Editor, R.string.gs_card_rest_t, R.string.gs_card_rest_b,
@@ -250,11 +252,11 @@ object Guides {
                 ),
                 TourStep(
                     "volume", TourPlace.Section("SAFETY"), R.string.gs_safe_volume_t, R.string.gs_safe_volume_b,
-                    part = vol, target = TourTargets.VOLUME, live = true, gesture = TourGesture.SLIDE, anchor = TourAnchor(0.5f, 0.66f), listIndex = 0
+                    part = vol, target = TourTargets.VOLUME, advanceOn = TourSignal.done(TourTargets.VOLUME), gesture = TourGesture.SLIDE, anchor = TourAnchor(0.5f, 0.66f), listIndex = 0
                 ),
                 TourStep(
                     "grip", TourPlace.Section("SAFETY"), R.string.gs_safe_grip_t, R.string.gs_safe_grip_b, titleArg = R.string.settings_grip_normal,
-                    part = grip, target = TourTargets.GRIP, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW, listIndex = 2
+                    part = grip, target = TourTargets.GRIP, advanceOn = TourSignal.done(TourTargets.GRIP), gesture = TourGesture.TAP, anchor = TourAnchor.BELOW, listIndex = 2
                 ),
                 TourStep(
                     "ready", TourPlace.Section("SAFETY"), R.string.gs_safe_ready_t, R.string.gs_safe_ready_b, bodyArg = R.string.settings_section_safety_title
@@ -268,11 +270,11 @@ object Guides {
                 tile("BEDTIME"),
                 TourStep(
                     "timer", TourPlace.Section("BEDTIME"), R.string.gs_sleep_timer_t, R.string.gs_sleep_timer_b,
-                    target = TourTargets.SLEEP, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.FIRST_CHOICE
+                    target = TourTargets.SLEEP, advanceOn = TourSignal.done(TourTargets.SLEEP), gesture = TourGesture.TAP, anchor = TourAnchor.FIRST_CHOICE
                 ),
                 TourStep(
                     "light", TourPlace.Section("BEDTIME"), R.string.gs_sleep_light_t, R.string.gs_sleep_light_b, bodyArg = R.string.settings_night_light_bedtime,
-                    target = TourTargets.NIGHT_LIGHT, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW, listIndex = 2
+                    target = TourTargets.NIGHT_LIGHT, advanceOn = TourSignal.done(TourTargets.NIGHT_LIGHT), gesture = TourGesture.TAP, anchor = TourAnchor.BELOW, listIndex = 2
                 )
             )
         },
@@ -289,7 +291,8 @@ object Guides {
                 // The times only show once bedtime hours are on.
                 TourStep(
                     "times", TourPlace.Section("BEDTIME"), R.string.gs_bed_times_t, R.string.gs_bed_times_b,
-                    target = TourTargets.BEDTIME_TIMES, live = true, listIndex = 1
+                    target = TourTargets.BEDTIME_TIMES, advanceOn = TourSignal.done(TourTargets.BEDTIME_TIMES),
+                    gesture = TourGesture.NONE, listIndex = 1
                 ),
                 TourStep("what", TourPlace.Section("BEDTIME"), R.string.gs_bed_what_t, art = TourArt.BEDTIME)
             )
@@ -298,7 +301,7 @@ object Guides {
         Guide("pictures", R.string.guide_pictures, R.string.guide_pictures_short, GuideGroup.YOURS, needsCards = true) { taps ->
             intoEditor(taps) + TourStep(
                 "tracks", TourPlace.Editor, R.string.tour_tap, R.string.gs_pictures_b, titleArg = R.string.editor_pick,
-                target = TourTargets.EDITOR_PICK, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW
+                target = TourTargets.EDITOR_PICK, advanceOn = TourSignal.done(TourTargets.EDITOR_PICK), gesture = TourGesture.TAP, anchor = TourAnchor.BELOW
             )
         },
 
@@ -309,14 +312,14 @@ object Guides {
         Guide("sticker", R.string.guide_sticker, R.string.guide_sticker_short, GuideGroup.YOURS, needsCards = true) { taps ->
             intoEditor(taps) + TourStep(
                 "sticker", TourPlace.Editor, R.string.gs_sticker_t, R.string.gs_sticker_b,
-                target = TourTargets.EDITOR_STICKER, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW
+                target = TourTargets.EDITOR_STICKER, advanceOn = TourSignal.done(TourTargets.EDITOR_STICKER), gesture = TourGesture.TAP, anchor = TourAnchor.BELOW
             )
         },
 
         Guide("design_sticker", R.string.guide_design_sticker, R.string.guide_design_sticker_short, GuideGroup.YOURS, plus = true, plusReason = PlusReason.STICKER, needsCards = true) { taps ->
             intoEditor(taps) + TourStep(
                 "open", TourPlace.Editor, R.string.gs_design_open_t, R.string.gs_design_open_b,
-                target = TourTargets.EDITOR_STICKER, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW
+                target = TourTargets.EDITOR_STICKER, advanceOn = TourSignal.done(TourTargets.EDITOR_STICKER), gesture = TourGesture.TAP, anchor = TourAnchor.BELOW
             )
         },
 
@@ -337,7 +340,7 @@ object Guides {
                 TourStep(
                     "save", TourPlace.Section("ACCOUNTS"), R.string.tour_tap, R.string.gs_backup_b,
                     titleArg = R.string.settings_backup_save, bodyArg = R.string.settings_backup_restore,
-                    target = TourTargets.BACKUP, live = true, gesture = TourGesture.TAP, anchor = TourAnchor(0.8f, 0.7f), listIndex = 2
+                    target = TourTargets.BACKUP, advanceOn = TourSignal.done(TourTargets.BACKUP), gesture = TourGesture.TAP, anchor = TourAnchor(0.8f, 0.7f), listIndex = 2
                 )
             )
         },
@@ -348,7 +351,7 @@ object Guides {
                 tile("PICKER"),
                 TourStep(
                     "switch", TourPlace.Section("PICKER"), R.string.tour_turn_on, R.string.gs_shelf_switch_b, titleArg = R.string.settings_logo_picker_title,
-                    target = TourTargets.SHELF, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.ROW_END,
+                    target = TourTargets.SHELF, advanceOn = TourSignal.done(TourTargets.SHELF), gesture = TourGesture.TAP, anchor = TourAnchor.ROW_END,
                     onlyIf = { !it.shelfOn }
                 ),
                 // Then on the player: hold the logo. Shown, not done: the shelf would open over the guide.

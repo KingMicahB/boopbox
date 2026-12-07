@@ -167,7 +167,8 @@ class TourControllerTest {
         assertEquals("face", stepId)
         tour.next()
         assertEquals("lifted", stepId)
-        tour.next()
+        // Choosing what lifting does is the step done: it moves on by itself.
+        tour.signal(TourSignal.done(TourTargets.EDITOR_LIFTED))
         assertEquals("resume", stepId)
         tour.next()
         assertEquals("rest", stepId)

@@ -122,6 +122,7 @@ import com.cardplayer.data.PodcastFeed
 import com.cardplayer.data.PodcastMode
 import com.cardplayer.data.Recordings
 import com.cardplayer.data.SourceType
+import com.cardplayer.ui.tour.TourSignal
 import com.cardplayer.ui.tour.TourTargets
 import com.cardplayer.ui.tour.tourTarget
 import com.cardplayer.link.ArtworkSearch
@@ -1005,7 +1006,10 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                         modifier = Modifier
                             .tourTarget(TourTargets.EDITOR_STICKER)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClickLabel = stringResource(R.string.sticker_maker_title)) { showStickerMaker = true }
+                            .clickable(onClickLabel = stringResource(R.string.sticker_maker_title)) {
+                                showStickerMaker = true
+                                viewModel.tour.signal(TourSignal.done(TourTargets.EDITOR_STICKER))
+                            }
                             .semantics { contentDescription = stickerCd }
                     ) {
                         StickerThumb(
@@ -1612,7 +1616,10 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                                     "nothing" to stringResource(R.string.settings_card_removed_keep)
                                 ),
                                 selected = cardRemoved
-                            ) { cardRemoved = it }
+                            ) {
+                                cardRemoved = it
+                                viewModel.tour.signal(TourSignal.done(TourTargets.EDITOR_LIFTED))
+                            }
                         }
                     )
                     if (!linkType.isExternal) {
@@ -1627,7 +1634,10 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                                         false to stringResource(R.string.editor_resume_restart_short)
                                     ),
                                     selected = resume
-                                ) { resume = it }
+                                ) {
+                                    resume = it
+                                    viewModel.tour.signal(TourSignal.done(TourTargets.EDITOR_RESUME))
+                                }
                             }
                         )
                     }
@@ -2066,6 +2076,7 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                     artworkCredit = credit
                 } else {
                     trackArt = trackArt + (target to url)
+                    viewModel.tour.signal(TourSignal.done(TourTargets.EDITOR_PICK))
                 }
                 pickerTarget = null
                 pickerLink = null

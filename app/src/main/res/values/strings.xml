@@ -1112,7 +1112,7 @@
     <string name="gs_card_face_t">This is its sticker</string>
     <string name="gs_card_face_b">BoopBox makes it from the card\'s picture and name, ready to print and stick on. Tap it any time later to change it.</string>
     <string name="gs_card_lifted_t">What happens when the card is lifted off?</string>
-    <string name="gs_card_lifted_b">Stop ends it. Pause waits for the card to come back. Keep playing: the music carries on without the card.</string>
+    <string name="gs_card_lifted_b">Pause: lifting it is a quick break, and putting it back carries on. Right for most cards.\nStop: lifting it means done, and nothing is left waiting. Right for short songs.\nKeep playing: the card only starts it. Right for bedtime and long stories, so the card can be put away.</string>
     <string name="gs_card_resume_t">And the next time it\'s tapped?</string>
     <string name="gs_card_resume_b">Continue suits stories and podcasts. Start over suits music.</string>
     <string name="gs_card_rest_t">The rest can wait</string>
