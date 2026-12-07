@@ -1139,6 +1139,10 @@
     <string name="guide_playback_short">הגדרות ניגון</string>
     <string name="guide_card_play">מה עושות הגדרות הניגון של כרטיס?</string>
     <string name="guide_card_play_short">איך כרטיס מנגן</string>
+    <string name="gs_card_name_t">תנו לו שם</string>
+    <string name="gs_card_name_b">לרוב הוא כבר מולא ממה שבחרתם. אפשר לשנות לכל שם שתרצו: הוא מופיע בנגן ועל המדבקה.</string>
+    <string name="gs_card_face_t">זו המדבקה שלו</string>
+    <string name="gs_card_face_b">BoopBox מכין אותה מהתמונה ומהשם של הכרטיס, מוכנה להדפסה ולהדבקה. אפשר להקיש עליה בכל זמן אחר כדי לשנות אותה.</string>
     <string name="gs_card_lifted_t">מה קורה כשמרימים את הכרטיס?</string>
     <string name="gs_card_lifted_b">עצירה מסיימת את הניגון. השהיה מחכה שהכרטיס יחזור. המשך ניגון: המוזיקה ממשיכה גם בלי הכרטיס.</string>
     <string name="gs_card_resume_t">ומה בהצמדה הבאה?</string>

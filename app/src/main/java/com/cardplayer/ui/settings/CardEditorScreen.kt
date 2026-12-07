@@ -1038,7 +1038,9 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                             label = { Text(stringResource(R.string.editor_name)) },
                             placeholder = { Text(stringResource(R.string.editor_untitled)) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tourTarget(TourTargets.EDITOR_NAME)
                         )
                         // No NFC card yet, no id to show; one saved for later says so instead.
                         if (!draft) Text(

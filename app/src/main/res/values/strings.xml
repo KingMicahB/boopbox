@@ -1107,6 +1107,10 @@
     <string name="guide_playback_short">Playback settings</string>
     <string name="guide_card_play">What do a card\'s play settings do?</string>
     <string name="guide_card_play_short">How a card plays</string>
+    <string name="gs_card_name_t">Give it a name</string>
+    <string name="gs_card_name_b">It\'s often filled in from what you chose. Change it to anything you like: it shows on the player and on the sticker.</string>
+    <string name="gs_card_face_t">This is its sticker</string>
+    <string name="gs_card_face_b">BoopBox makes it from the card\'s picture and name, ready to print and stick on. Tap it any time later to change it.</string>
     <string name="gs_card_lifted_t">What happens when the card is lifted off?</string>
     <string name="gs_card_lifted_b">Stop ends it. Pause waits for the card to come back. Keep playing: the music carries on without the card.</string>
     <string name="gs_card_resume_t">And the next time it\'s tapped?</string>

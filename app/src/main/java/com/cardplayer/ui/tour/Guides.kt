@@ -155,6 +155,18 @@ object Guides {
                 TourStep(
                     "make", TourPlace.Editor, R.string.gs_card_make_t, R.string.gs_card_make_b, bodyArg = R.string.tour_next,
                     live = true, jumpOn = TourSignal.PENDING, jumpTo = "hold"
+                ),
+                // Once the content is chosen, the name and sticker have usually been filled in from it: say so.
+                // The name field stays usable; the sticker doesn't, so a tap can't wander off into the sticker maker.
+                TourStep(
+                    "name", TourPlace.Editor, R.string.gs_card_name_t, R.string.gs_card_name_b,
+                    target = TourTargets.EDITOR_NAME, live = true, anchor = TourAnchor.BELOW,
+                    jumpOn = TourSignal.PENDING, jumpTo = "hold"
+                ),
+                TourStep(
+                    "face", TourPlace.Editor, R.string.gs_card_face_t, R.string.gs_card_face_b,
+                    target = TourTargets.EDITOR_STICKER, anchor = TourAnchor.BELOW,
+                    jumpOn = TourSignal.PENDING, jumpTo = "hold"
                 )
             ) + playOptions(jumpTo = "hold") + listOf(
                 // The guide moves on when the card is really saved and waiting.
