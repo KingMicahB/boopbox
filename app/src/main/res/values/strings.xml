@@ -950,7 +950,8 @@
     <string name="editor_play_options_info">These are fine as they are. Change them any time.</string>
     <string name="editor_resume_info">Continue: it picks up where it stopped. Good for audiobooks and podcasts.\n\nStart over: it begins at the first song every time. Good for music.</string>
     <string name="editor_lifted_info">Stop: lifting the card ends it, like taking a record off. Put it back within a few seconds and it carries on; after that, \"Next time it\'s tapped\" decides whether it continues or starts over.\n\nKeep playing: the card only starts the music, which carries on without it.</string>
-    <string name="editor_lifted_overridden">Settings → %1$s has one choice for every card right now, so this one waits.</string>
+    <string name="editor_lifted_overridden">Overridden by Settings → %1$s to \"%2$s\".</string>
+    <string name="editor_lifted_open_playback">Change in Playback</string>
     <string name="editor_shuffle_info">A different order every time the card is tapped.</string>
     <!-- How do I… guides -->
     <!-- The card of a step: its buttons, and the line saying how far along it is -->
@@ -1111,7 +1112,7 @@
     <string name="gs_card_face_t">This is its sticker</string>
     <string name="gs_card_face_b">BoopBox makes it from the card\'s picture and name, ready to print and stick on. Tap it any time later to change it.</string>
     <string name="gs_card_lifted_t">What happens when the card is lifted off?</string>
-    <string name="gs_card_lifted_b">Stop: lifting it means done. With \"Continue\" (next) it picks up where it left off when put back. Right for most cards.\nKeep playing: the card only starts it. Right for bedtime and long stories, so the card can be put away.</string>
+    <string name="gs_card_lifted_b">Stop: like a record, it plays while the card is on the phone.\nKeep playing: like a remote, one tap starts it and the card can go back on the shelf.</string>
     <string name="gs_card_resume_t">And the next time it\'s tapped?</string>
     <string name="gs_card_resume_b">Continue suits stories and podcasts. Start over suits music.</string>
     <string name="gs_card_rest_t">The rest can wait</string>

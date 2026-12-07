@@ -36,7 +36,7 @@ import com.cardplayer.R
  * [text] is the explanation; [title] (the setting's own name) heads the pop-up.
  */
 @Composable
-internal fun InfoIcon(text: String, title: String? = null, modifier: Modifier = Modifier) {
+internal fun InfoIcon(text: String, title: String? = null, modifier: Modifier = Modifier, action: InfoAction? = null) {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = modifier.size(36.dp)) {
         Icon(
@@ -46,8 +46,11 @@ internal fun InfoIcon(text: String, title: String? = null, modifier: Modifier = 
             modifier = Modifier.size(20.dp)
         )
     }
-    if (open) InfoDialog(title = title, text = text) { open = false }
+    if (open) InfoDialog(title = title, text = text, action = action) { open = false }
 }
+
+/** A button in an info pop-up that takes you where the thing explained can be changed. */
+internal class InfoAction(val label: String, val onClick: () -> Unit)
 
 /**
  * For an explanation with no title of its own to sit beside (a note under a button, say): one small
@@ -80,12 +83,19 @@ internal fun InfoLink(text: String, title: String? = null) {
 }
 
 @Composable
-private fun InfoDialog(title: String?, text: String, onClose: () -> Unit) {
+private fun InfoDialog(title: String?, text: String, action: InfoAction? = null, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
         title = title?.let { { Text(it) } },
         text = { Text(text) },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.common_ok)) } }
+        confirmButton = {
+            if (action != null) {
+                TextButton(onClick = { onClose(); action.onClick() }) { Text(action.label) }
+            } else {
+                TextButton(onClick = onClose) { Text(stringResource(R.string.common_ok)) }
+            }
+        },
+        dismissButton = if (action != null) ({ TextButton(onClick = onClose) { Text(stringResource(R.string.common_ok)) } }) else null
     )
 }
 

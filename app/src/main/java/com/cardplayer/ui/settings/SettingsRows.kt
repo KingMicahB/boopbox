@@ -115,6 +115,8 @@ internal fun SettingRow(
     modifier: Modifier = Modifier,
     note: String? = null,
     info: String? = null,
+    /** A button in the ⓘ pop-up, e.g. to where this is overridden. */
+    infoAction: InfoAction? = null,
     onClick: (() -> Unit)? = null,
     /** False = can't be used right now: the name is greyed and a tap does nothing. */
     enabled: Boolean = true,
@@ -146,7 +148,7 @@ internal fun SettingRow(
                     Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (info != null) InfoIcon(text = info, title = title)
+            if (info != null) InfoIcon(text = info, title = title, action = infoAction)
             if (control != null) {
                 Spacer(Modifier.width(4.dp))
                 control()

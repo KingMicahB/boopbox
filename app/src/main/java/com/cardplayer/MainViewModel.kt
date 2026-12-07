@@ -462,6 +462,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Test builds only (MainActivity.handleDebugIntent): the settings section to show and the row to scroll to. */
     val debugSettings: StateFlow<Pair<String, Int>?> = _debugSettings.asStateFlow()
 
+    /** Settings, opened on [section] (a SettingsScreen Section name) scrolled to item [row]. */
+    fun openSettingsAt(section: String, row: Int = 0) = debugOpenSettings(section, row)
+
     fun debugOpenSettings(section: String, row: Int) {
         _debugSettings.value = section to row
         setScreen(Screen.Settings)

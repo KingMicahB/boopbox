@@ -850,9 +850,12 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
     val initialSnapshot = remember(uid) { snapshot() }
     val dirty = snapshot() != initialSnapshot || (saved == null && uri.isNotBlank())
     var showLeaveDialog by remember { mutableStateOf(false) }
-    fun leave() {
+    // Where leaving goes: back, or somewhere else (Settings → Playback, from the overridden lift choice).
+    var leaveTo by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun leave(to: (() -> Unit)? = null) {
         if (busyRecording()) return
-        if (dirty) showLeaveDialog = true else viewModel.back()
+        leaveTo = to
+        if (dirty) showLeaveDialog = true else (to ?: viewModel::back)()
     }
     BackHandler { leave() }
 
@@ -866,7 +869,12 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                     val card = buildCardOrComplain()
                     if (card != null) {
                         showLeaveDialog = false
-                        saveAndLeave(card)
+                        val to = leaveTo
+                        // A card still waiting for its NFC card goes to wait for it, wherever leaving was headed.
+                        if (to != null && !draft) {
+                            saveCard(card)
+                            to()
+                        } else saveAndLeave(card)
                     } else {
                         showLeaveDialog = false // the snackbar and status text explain what is missing
                     }
@@ -878,7 +886,7 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                         showLeaveDialog = false
                         // A recording made here and never saved goes with the rest.
                         viewModel.discardTake(uri)
-                        viewModel.back()
+                        (leaveTo ?: viewModel::back)()
                     }) { Text(stringResource(R.string.editor_leave_discard)) }
                     TextButton(onClick = { showLeaveDialog = false }) { Text(stringResource(R.string.editor_leave_keep)) }
                 }
@@ -1616,8 +1624,15 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                     SettingRow(
                         modifier = Modifier.tourTarget(TourTargets.EDITOR_LIFTED),
                         title = stringResource(R.string.editor_lifted_short),
-                        note = if (overridden) stringResource(R.string.editor_lifted_overridden, stringResource(R.string.settings_section_playback_title)) else null,
+                        note = if (overridden) stringResource(
+                            R.string.editor_lifted_overridden,
+                            stringResource(R.string.settings_section_playback_title),
+                            stringResource(if (liftModeOrNull(appSettings.cardRemovedOverride) == "nothing") R.string.settings_card_removed_keep else R.string.settings_card_removed_stop)
+                        ) else null,
                         info = stringResource(R.string.editor_lifted_info),
+                        infoAction = if (overridden) InfoAction(stringResource(R.string.editor_lifted_open_playback)) {
+                            leave { viewModel.openSettingsAt("PLAYBACK", 1) }
+                        } else null,
                         below = {
                             Segments(
                                 options = listOf(

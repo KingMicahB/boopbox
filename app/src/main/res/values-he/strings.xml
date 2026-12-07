@@ -989,7 +989,8 @@
     <string name="editor_play_options_info">אפשר להשאיר כמו שזה. תמיד אפשר לשנות.</string>
     <string name="editor_resume_info">להמשיך: מהמקום שבו נעצר. מתאים לספרי שמע ולפודקאסטים.\n\nמההתחלה: בכל פעם מהשיר הראשון. מתאים למוזיקה.</string>
     <string name="editor_lifted_info">עצירה: הרמת הכרטיס מסיימת את הניגון, כמו להוריד תקליט. החזרה תוך כמה שניות ממשיכה; אחרי זה, \"בהצמדה הבאה\" קובע אם להמשיך או להתחיל מההתחלה.\n\nהמשך ניגון: הכרטיס רק מפעיל את המוזיקה, והיא ממשיכה גם בלעדיו.</string>
-    <string name="editor_lifted_overridden">כרגע בהגדרות ← %1$s יש בחירה אחת לכל הכרטיסים, ולכן הבחירה הזו ממתינה.</string>
+    <string name="editor_lifted_overridden">נקבע בהגדרות ← %1$s ל\"%2$s\".</string>
+    <string name="editor_lifted_open_playback">שינוי בניגון</string>
     <string name="editor_shuffle_info">סדר אחר בכל פעם שמצמידים את הכרטיס.</string>
     <!-- How do I… guides -->
     <string name="tour_back">הקודם</string>
@@ -1143,7 +1144,7 @@
     <string name="gs_card_face_t">זו המדבקה שלו</string>
     <string name="gs_card_face_b">BoopBox מכין אותה מהתמונה ומהשם של הכרטיס, מוכנה להדפסה ולהדבקה. אפשר להקיש עליה בכל זמן אחר כדי לשנות אותה.</string>
     <string name="gs_card_lifted_t">מה קורה כשמרימים את הכרטיס?</string>
-    <string name="gs_card_lifted_b">עצירה: הרמה פירושה סיום. עם \"להמשיך\" (בשלב הבא) הניגון ממשיך מאותו מקום כשמחזירים את הכרטיס. מתאים לרוב הכרטיסים.\nהמשך ניגון: הכרטיס רק מתחיל את הניגון. מתאים לשעת השינה ולסיפורים ארוכים, כדי שאפשר יהיה להניח את הכרטיס בצד.</string>
+    <string name="gs_card_lifted_b">עצירה: כמו תקליט, הניגון נמשך כל עוד הכרטיס על הטלפון.\nהמשך ניגון: כמו שלט, הצמדה אחת מתחילה את הניגון והכרטיס יכול לחזור למדף.</string>
     <string name="gs_card_resume_t">ומה בהצמדה הבאה?</string>
     <string name="gs_card_resume_b">להמשיך מתאים לסיפורים ולפודקאסטים. מההתחלה מתאים למוזיקה.</string>
     <string name="gs_card_rest_t">השאר יכול לחכות</string>
