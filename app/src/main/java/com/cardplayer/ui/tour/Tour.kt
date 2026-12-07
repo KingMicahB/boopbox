@@ -35,6 +35,25 @@ data class TourChoice(
 /** The hand drawn over a step's target: how to touch it. */
 enum class TourGesture { NONE, TAP, DOUBLE_TAP, HOLD, SLIDE }
 
+/**
+ * Where on a step's target the hand's fingertip goes, as fractions of the spotlight: [x] from the start edge
+ * (so it mirrors in right-to-left languages), [y] from the top. The hand hangs below its fingertip, so a point low
+ * on the target keeps the target's own words readable.
+ */
+data class TourAnchor(val x: Float, val y: Float) {
+    companion object {
+        val CENTER = TourAnchor(0.5f, 0.6f)
+        /** Under the middle of the target: for something small (the gear) or with its choices along the bottom. */
+        val BELOW = TourAnchor(0.5f, 0.92f)
+        /** The switch or button at the end of a settings row. */
+        val ROW_END = TourAnchor(0.86f, 0.72f)
+        /** The empty end of a wide tile or button, clear of its words. */
+        val END = TourAnchor(0.84f, 0.62f)
+        /** The first of a row of choices along the bottom. */
+        val FIRST_CHOICE = TourAnchor(0.34f, 0.92f)
+    }
+}
+
 /** A little moving picture on a step's card, in place of words. */
 enum class TourArt {
     /** The player's touch areas lighting up one after another: play / pause, louder, quieter, skip, slide. */
@@ -44,12 +63,23 @@ enum class TourArt {
     /** Another app's Share button, then BoopBox in the share sheet. */
     SHARE_SHEET,
     /** The bedtime things that switch on by themselves: quieter, sleep timer, night light. */
-    BEDTIME
+    BEDTIME,
+    /** One long file's wave, cut into songs where it goes quiet. */
+    SPLIT
 }
 
 /**
- * One stop on a guide. Show more than tell: most steps are a spotlight and a hand, with no words at all.
- * @param titleRes / bodyRes 0 = none.
+ * One stop on a guide: a spotlight on one real thing, a hand showing how to touch it, and a card that says in a
+ * few words what to do ([titleRes]) and, where it helps, why ([bodyRes]).
+ * @param titleRes what to do, as an instruction. Every step has one.
+ * @param bodyRes one more line: why, or what happens next. 0 = none.
+ * @param titleArg / bodyArg a string put into the title / body's %1$s: the real name of the button or page the
+ *   step is about, so the guide always says what the screen says. 0 = none.
+ * @param anchor where on the target the hand's fingertip goes.
+ * @param canSkip false = a step the rest of the guide can't do without: no "Skip" (Back and ✕ still work).
+ * @param skipTo where "Skip" leads on a step that waits, when that isn't simply the next step.
+ * @param skipLabelRes what "Skip" is called on this step ("I don't have a card yet"). 0 = "Skip".
+ * @param ends true = the guide ends here, whatever steps follow in the list.
  * @param gesture the hand over the target; null = a tap when the step waits for the target to be used, else none.
  * @param art a moving picture on the card.
  * @param part for a guide in parts ("How do I hand my phone to my child safely?"): the part's name, which can be skipped.
@@ -65,8 +95,11 @@ data class TourStep(
     val place: TourPlace,
     @param:StringRes val titleRes: Int = 0,
     @param:StringRes val bodyRes: Int = 0,
+    @param:StringRes val titleArg: Int = 0,
+    @param:StringRes val bodyArg: Int = 0,
     @param:StringRes val part: Int? = null,
     val gesture: TourGesture? = null,
+    val anchor: TourAnchor = TourAnchor.CENTER,
     val art: TourArt? = null,
     val target: String? = null,
     val advanceOn: String? = null,
@@ -74,6 +107,10 @@ data class TourStep(
     val listIndex: Int? = null,
     val choices: List<TourChoice> = emptyList(),
     val goTo: String? = null,
+    val canSkip: Boolean = true,
+    val skipTo: String? = null,
+    @param:StringRes val skipLabelRes: Int = 0,
+    val ends: Boolean = false,
     val onlyIf: (TourContext) -> Boolean = { true }
 ) {
     val hand: TourGesture get() = gesture ?: if (target != null && advanceOn != null) TourGesture.TAP else TourGesture.NONE
@@ -86,7 +123,9 @@ data class TourContext(
     val settingsLocked: Boolean,
     val hasCards: Boolean,
     val plus: Boolean,
-    val childLock: Boolean = false
+    val childLock: Boolean = false,
+    val bedtimeOn: Boolean = false,
+    val shelfOn: Boolean = false
 )
 
 /** Signals the app sends as the grown-up moves about; steps wait on them. */
@@ -100,6 +139,7 @@ object TourSignal {
     const val CARD_READY = "card_ready"
     const val PASSWORD_SET = "password_set"
     const val CHILD_LOCK_ON = "child_lock_on"
+    const val BEDTIME_ON = "bedtime_on"
     fun section(name: String?) = "section:" + (name ?: "home")
 }
 
@@ -118,9 +158,21 @@ class TourController(context: Context) {
     ) {
         val step: TourStep get() = steps[index]
         /** Nothing follows: no choices, nowhere to go on to. */
-        val isLast: Boolean get() = step.choices.isEmpty() && step.goTo == null && index == steps.lastIndex
+        val isLast: Boolean get() = step.ends || (step.choices.isEmpty() && step.goTo == null && index == steps.lastIndex)
         /** The parts of a guide in parts, in order. */
         val parts: List<Int> get() = steps.mapNotNull { it.part }.distinct()
+        /** Which step this is, counting the ones actually shown: 1 for the first. */
+        val number: Int get() = history.size + 1
+    }
+
+    /**
+     * How many steps the guide has the way it is going, for "Step 2 of 4": the ones shown so far, this one, and
+     * the ones still to come (steps that don't apply right now left out). Null while that can't be known: on a
+     * step of choices that lead different ways.
+     */
+    fun total(r: Running): Int? {
+        if (r.step.choices.any { it.goTo != null }) return null
+        return r.number + Guides.stepsAfter(r.steps, r.index, context())
     }
 
     private val _running = MutableStateFlow<Running?>(null)
@@ -159,11 +211,23 @@ class TourController(context: Context) {
         if (!r.preview && r.step.advanceOn == signal) next()
     }
 
-    /** "Next" (or "Skip this step" on a step that wanted something done). */
+    /**
+     * "Skip" on a step that waits for something to be done. A step can send it somewhere of its own ([TourStep.skipTo]):
+     * skipping "hold a card to the phone" must not end at "your card works". A step that can't be skipped stays.
+     */
+    fun skip() {
+        val r = _running.value ?: return
+        if (!r.step.canSkip) return
+        val target = r.step.skipTo?.let { id -> r.steps.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+        if (target != null) moveTo(r.copy(index = target, history = r.history + r.index), forward = true) else next()
+    }
+
+    /** "Next" / "Done", and what a step's awaited signal does. */
     fun next() {
         val r = _running.value ?: return
         val target = r.step.goTo?.let { id -> r.steps.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
         when {
+            r.step.ends -> finish()
             target != null -> moveTo(r.copy(index = target, history = r.history + r.index), forward = true)
             r.isLast || r.index + 1 >= r.steps.size -> finish()
             else -> moveTo(r.copy(index = r.index + 1, history = r.history + r.index), forward = true)
@@ -274,6 +338,7 @@ object TourTargets {
     const val SLEEP = "sleep"
     const val NIGHT_LIGHT = "night_light"
     const val BEDTIME_HOURS = "bedtime_hours"
+    const val BEDTIME_TIMES = "bedtime_times"
     const val BACKUP = "backup"
     const val SHELF = "shelf"
     const val FIRST_CARD = "first_card"
@@ -282,5 +347,6 @@ object TourTargets {
     const val EDITOR_SAVE = "editor_save"
     const val EDITOR_STICKER = "editor_sticker"
     const val EDITOR_TRACKS = "editor_tracks"
+    const val EDITOR_PICK = "editor_pick"
     fun tile(section: String) = "tile:$section"
 }

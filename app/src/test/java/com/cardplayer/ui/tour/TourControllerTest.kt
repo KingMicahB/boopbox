@@ -127,6 +127,143 @@ class TourControllerTest {
     }
 
     @Test
+    fun skippingHoldACardNeverClaimsTheCardWorks() {
+        ctx = ctx.copy(onPlayer = false)
+        tour.start(Guides.FIRST_CARD, atStep = "hold")
+        tour.skip()
+        assertEquals(Guides.FIRST_CARD_LATER, stepId)
+        assertTrue(tour.running.value!!.isLast)
+        // Back to holding the card, and a card that really lands is the only way to "Your card works!".
+        tour.previous()
+        assertEquals("hold", stepId)
+        tour.signal(TourSignal.CARD_READY)
+        assertEquals(Guides.FIRST_CARD_DONE, stepId)
+    }
+
+    @Test
+    fun noCardYetEndsTheGuideThere() {
+        ctx = ctx.copy(onPlayer = false)
+        tour.start(Guides.FIRST_CARD, atStep = "hold")
+        tour.skip()
+        tour.next()
+        assertNull(tour.running.value)
+        assertTrue(Guides.FIRST_CARD in TourPrefs.seen.value)
+    }
+
+    @Test
+    fun stepsTheGuideCannotDoWithoutAreNotSkipped() {
+        ctx = ctx.copy(onPlayer = false)
+        tour.start(Guides.FIRST_CARD)
+        tour.choose(tour.running.value!!.step.choices[0]) // make it here
+        assertEquals("add", stepId)
+        tour.skip()
+        assertEquals("add", stepId)
+        tour.signal(TourSignal.EDITOR)
+        assertEquals("make", stepId)
+        tour.skip()
+        assertEquals("make", stepId)
+        // Only a card that was really saved moves it on.
+        tour.signal(TourSignal.PENDING)
+        assertEquals("hold", stepId)
+    }
+
+    @Test
+    fun skipOnAnOrdinaryWaitingStepGoesToTheNextStep() {
+        ctx = ctx.copy(onPlayer = false)
+        tour.start("sleep")
+        assertEquals("tile_BEDTIME", stepId)
+        tour.skip()
+        assertEquals("timer", stepId)
+    }
+
+    @Test
+    fun bedtimeHoursWaitsForTheSwitchAndPassesOverItWhenAlreadyOn() {
+        ctx = ctx.copy(onPlayer = false, plus = true)
+        tour.start("bedtime_hours")
+        tour.signal(TourSignal.section("BEDTIME"))
+        assertEquals("hours", stepId)
+        tour.signal(TourSignal.BEDTIME_ON)
+        assertEquals("times", stepId)
+
+        ctx = ctx.copy(bedtimeOn = true)
+        tour.start("bedtime_hours")
+        tour.signal(TourSignal.section("BEDTIME"))
+        assertEquals("times", stepId)
+    }
+
+    @Test
+    fun stepNumbersCountTheStepsActuallyShown() {
+        // From the player: gear, tile, timer, light.
+        tour.start("sleep")
+        var r = tour.running.value!!
+        assertEquals(1, r.number)
+        assertEquals(4, tour.total(r))
+        ctx = ctx.copy(onPlayer = false)
+        tour.signal(TourSignal.SETTINGS)
+        tour.signal(TourSignal.section("BEDTIME"))
+        tour.next()
+        r = tour.running.value!!
+        assertEquals("light", stepId)
+        assertEquals(4, r.number)
+        assertEquals(4, tour.total(r))
+        assertTrue(r.isLast)
+
+        // From settings the gear isn't a step: three.
+        tour.start("sleep")
+        r = tour.running.value!!
+        assertEquals(1, r.number)
+        assertEquals(3, tour.total(r))
+    }
+
+    @Test
+    fun totalIsUnknownOnlyWhileTheWayIsNotChosen() {
+        ctx = ctx.copy(onPlayer = false)
+        tour.start(Guides.FIRST_CARD)
+        assertNull(tour.total(tour.running.value!!))
+        tour.choose(tour.running.value!!.step.choices[1]) // share from another app
+        var r = tour.running.value!!
+        // choose, share, hold, done
+        assertEquals(2, r.number)
+        assertEquals(4, tour.total(r))
+        tour.signal(TourSignal.PENDING)
+        r = tour.running.value!!
+        assertEquals(3, r.number)
+        assertEquals(4, tour.total(r))
+        // No card yet: "later" takes the place of "done", and the count still holds.
+        tour.skip()
+        r = tour.running.value!!
+        assertEquals(4, r.number)
+        assertEquals(4, tour.total(r))
+    }
+
+    @Test
+    fun theHelpListCountsStepsAsStartedFromSettings() {
+        fun count(id: String) = Guides.stepCount(Guides.byId(id)!!)
+        assertEquals(5, count(Guides.FIRST_CARD)) // choose, add, make, hold, done
+        assertEquals(1, count("player"))
+        assertEquals(2, count("settings"))
+        assertEquals(3, count("sleep"))
+        assertEquals(4, count("bedtime_hours"))
+        assertEquals(2, count("backup"))
+        assertEquals(3, count("split"))
+        assertEquals(4, Guides.parts(Guides.byId(Guides.SAFE)!!).size)
+    }
+
+    @Test
+    fun everyStepSaysWhatToDo() {
+        Guides.all.forEach { g ->
+            g.steps(2).forEach { s ->
+                assertTrue("${g.id}/${s.id} has no title", s.titleRes != 0)
+                // A title or body made to hold a name gets one, and only then.
+                val title = app.resources.getString(s.titleRes)
+                assertEquals("${g.id}/${s.id} title", "%1\$s" in title, s.titleArg != 0)
+                if (s.bodyRes != 0) assertEquals("${g.id}/${s.id} body", "%1\$s" in app.resources.getString(s.bodyRes), s.bodyArg != 0)
+                s.skipTo?.let { to -> assertTrue("${g.id}/${s.id} skips to $to", g.steps(2).any { it.id == to }) }
+            }
+        }
+    }
+
+    @Test
     fun everyGuideHasStepsWithUniqueIdsAndValidJumps() {
         Guides.all.forEach { g ->
             val steps = g.steps(2)

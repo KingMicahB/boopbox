@@ -1810,7 +1810,11 @@ fun CardEditorScreen(viewModel: MainViewModel, uid: String) {
                                     }) { Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.editor_book_play_from_cd)) }
                                 }
                                 if (!editable) {
-                                    OutlinedButton(onClick = { pickerTarget = trackUri }) { Text(stringResource(R.string.editor_pick)) }
+                                    // The first one is what "How do I give each song its own picture?" points at.
+                                    OutlinedButton(
+                                        onClick = { pickerTarget = trackUri },
+                                        modifier = if (index == 0) Modifier.tourTarget(TourTargets.EDITOR_PICK) else Modifier
+                                    ) { Text(stringResource(R.string.editor_pick)) }
                                 }
                             }
                           }

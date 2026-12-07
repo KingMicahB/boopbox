@@ -15,6 +15,8 @@ enum class GuideGroup(@param:StringRes val titleRes: Int) {
 
 /**
  * One "How do I…?" guide.
+ * @param titleRes the question it answers, as listed in Help.
+ * @param shortRes a few words for it, shown on its steps' cards ("Your first card").
  * @param plus a Plus feature: a free install watches it look-only and is offered Plus at the end.
  * @param needsCards it opens a card, so it waits until there is one.
  * @param listed false = not in the Help list (the first-run pointer to the list).
@@ -22,6 +24,7 @@ enum class GuideGroup(@param:StringRes val titleRes: Int) {
 data class Guide(
     val id: String,
     @param:StringRes val titleRes: Int,
+    @param:StringRes val shortRes: Int,
     val group: GuideGroup,
     val plus: Boolean = false,
     val plusReason: PlusReason = PlusReason.GENERAL,
@@ -34,36 +37,55 @@ object Guides {
     const val FIND = "find_guides"
     const val FIRST_CARD = "first_card"
     const val FIRST_CARD_DONE = "done"
+    const val FIRST_CARD_LATER = "later"
     const val SAFE = "safe"
 
     // ---- building blocks
 
-    /** The gear, with a hand tapping it (twice, unless settings open on one tap). No words needed. */
+    /** The settings pages guides send people to, by the names on their tiles. */
+    private val sectionTitles = mapOf(
+        "CARDS" to R.string.settings_section_cards_title,
+        "PICKER" to R.string.settings_section_picker_title,
+        "ACCOUNTS" to R.string.settings_section_accounts_title,
+        "SAFETY" to R.string.settings_section_safety_title,
+        "BEDTIME" to R.string.settings_section_bedtime_title,
+        "HELP" to R.string.settings_section_help_title
+    )
+
+    /** "Tap the gear" (twice, unless settings open on one tap), with a hand doing it. */
     private fun gear(gearTaps: Int, @StringRes part: Int? = null) = TourStep(
         id = "gear",
         place = TourPlace.Player,
+        titleRes = if (gearTaps == 1) R.string.gs_gear_t else R.string.gs_gear_twice_t,
+        bodyRes = if (gearTaps == 1) R.string.gs_gear_b else R.string.gs_gear_twice_b,
         part = part,
         target = TourTargets.GEAR,
         advanceOn = TourSignal.SETTINGS,
         gesture = if (gearTaps == 1) TourGesture.TAP else TourGesture.DOUBLE_TAP,
+        anchor = TourAnchor.BELOW,
         onlyIf = { it.onPlayer }
     )
 
-    /** A settings tile and a hand on it, waiting for its section to open. */
+    /** "Tap ‘Toddler safety’": a settings tile and a hand on it, waiting for its page to open. */
     private fun tile(section: String, @StringRes part: Int? = null) = TourStep(
         id = "tile_$section",
         place = TourPlace.SettingsHome,
+        titleRes = R.string.tour_tap,
+        titleArg = sectionTitles.getValue(section),
         part = part,
         target = TourTargets.tile(section),
-        advanceOn = TourSignal.section(section)
+        advanceOn = TourSignal.section(section),
+        anchor = TourAnchor.END
     )
 
-    /** A hand on the first card, for the guides that work in the card editor. */
+    /** "Tap a card to open it", for the guides that work in the card editor. */
     private val openCard = TourStep(
         id = "open_card",
         place = TourPlace.Section("CARDS"),
+        titleRes = R.string.gs_open_card_t,
         target = TourTargets.FIRST_CARD,
         advanceOn = TourSignal.EDITOR,
+        anchor = TourAnchor(0.5f, 0.8f),
         listIndex = 2
     )
 
@@ -73,56 +95,80 @@ object Guides {
     // ---- the guides
 
     val all: List<Guide> = listOf(
-        // First launch: where the guides are. Not in the list itself.
-        Guide(FIND, R.string.guide_find, GuideGroup.START, listed = false) { taps ->
+        // First launch: an offer to make the first card, or to see where the guides are. Not in the list itself.
+        Guide(FIND, R.string.guide_find, R.string.guide_find_short, GuideGroup.START, listed = false) { taps ->
             listOf(
                 TourStep(
-                    "hello", TourPlace.Player, R.string.gs_find_hello_t,
-                    choices = listOf(TourChoice(R.string.tour_show_me, goTo = "gear"), TourChoice(R.string.tour_no_thanks))
+                    "hello", TourPlace.Player, R.string.gs_find_hello_t, R.string.gs_find_hello_b,
+                    choices = listOf(
+                        TourChoice(R.string.gs_find_hello_card, startGuide = FIRST_CARD),
+                        TourChoice(R.string.gs_find_hello_guides, goTo = "gear"),
+                        TourChoice(R.string.tour_no_thanks)
+                    )
                 ),
                 gear(taps),
                 // Settings scroll down by themselves to Help, then the hand taps it.
                 tile("HELP"),
-                TourStep("list", TourPlace.Section("HELP"), R.string.gs_find_list_t, target = TourTargets.GUIDE_LIST)
+                TourStep("list", TourPlace.Section("HELP"), R.string.gs_find_list_t, R.string.gs_find_list_b, target = TourTargets.GUIDE_LIST)
             )
         },
 
-        Guide(FIRST_CARD, R.string.guide_first_card, GuideGroup.START) { taps ->
+        Guide(FIRST_CARD, R.string.guide_first_card, R.string.guide_first_card_short, GuideGroup.START) { taps ->
             listOf(
                 TourStep(
-                    "choose", TourPlace.Anywhere, R.string.gs_card_choose_t,
+                    "choose", TourPlace.Anywhere, R.string.gs_card_choose_t, R.string.gs_card_choose_b,
                     choices = listOf(TourChoice(R.string.gs_card_choose_make, goTo = "gear"), TourChoice(R.string.gs_card_choose_share, goTo = "share"))
                 ),
-                // Made here.
+                // Made here. Neither of the next two can be skipped: without them there is no card to hold to the phone.
                 gear(taps),
-                TourStep("add", TourPlace.SettingsHome, target = TourTargets.ADD_CARD, advanceOn = TourSignal.EDITOR),
-                TourStep("type", TourPlace.Editor, R.string.gs_card_type_t, target = TourTargets.EDITOR_TYPE, live = true),
-                TourStep("save", TourPlace.Editor, target = TourTargets.EDITOR_SAVE, advanceOn = TourSignal.PENDING),
-                // Either way: the card waits for an NFC card.
-                TourStep("hold", TourPlace.Anywhere, R.string.gs_card_hold_t, art = TourArt.HOLD_CARD, advanceOn = TourSignal.CARD_READY),
                 TourStep(
-                    FIRST_CARD_DONE, TourPlace.Anywhere, R.string.gs_card_done_t,
+                    "add", TourPlace.SettingsHome, R.string.tour_tap, titleArg = R.string.settings_add_card,
+                    target = TourTargets.ADD_CARD, advanceOn = TourSignal.EDITOR, anchor = TourAnchor(0.16f, 0.6f), canSkip = false
+                ),
+                // The whole editor stays usable; the guide moves on when the card is really saved and waiting.
+                TourStep(
+                    "make", TourPlace.Editor, R.string.gs_card_make_t, R.string.gs_card_make_b, bodyArg = R.string.editor_save_then_tap,
+                    advanceOn = TourSignal.PENDING, canSkip = false
+                ),
+                // Either way: the card waits for an NFC card. Only a card that really landed gets "Your card works!".
+                TourStep(
+                    "hold", TourPlace.Anywhere, R.string.gs_card_hold_t, R.string.gs_card_hold_b, art = TourArt.HOLD_CARD,
+                    advanceOn = TourSignal.CARD_READY, skipTo = "later", skipLabelRes = R.string.tour_no_card_yet
+                ),
+                TourStep(
+                    FIRST_CARD_DONE, TourPlace.Anywhere, R.string.gs_card_done_t, R.string.gs_card_done_b,
                     choices = listOf(
-                        TourChoice(R.string.guide_pictures, startGuide = "pictures"),
-                        TourChoice(R.string.guide_sticker, startGuide = "sticker"),
+                        TourChoice(R.string.gs_card_done_pictures, startGuide = "pictures"),
+                        TourChoice(R.string.gs_card_done_sticker, startGuide = "sticker"),
                         TourChoice(R.string.tour_maybe_later)
                     )
                 ),
-                // Shared from another app: the guide can't follow into it, so it shows how and waits.
-                TourStep("share", TourPlace.Anywhere, R.string.gs_card_share_t, art = TourArt.SHARE_SHEET, advanceOn = TourSignal.PENDING, live = false, goTo = "hold")
+                // No NFC card at hand: the new card can wait.
+                TourStep(
+                    FIRST_CARD_LATER, TourPlace.Anywhere, R.string.gs_card_later_t, R.string.gs_card_later_b, bodyArg = R.string.pending_save_for_later,
+                    live = true, ends = true
+                ),
+                // Shared from another app: the guide can't follow into it, so it says how, keeps out of the way and waits.
+                TourStep(
+                    "share", TourPlace.Anywhere, R.string.gs_card_share_t, R.string.gs_card_share_b, art = TourArt.SHARE_SHEET,
+                    advanceOn = TourSignal.PENDING, goTo = "hold", canSkip = false
+                )
             )
         },
 
-        Guide("player", R.string.guide_player, GuideGroup.START) { _ ->
-            listOf(TourStep("zones", TourPlace.Player, art = TourArt.PLAYER_ZONES))
+        Guide("player", R.string.guide_player, R.string.guide_player_short, GuideGroup.START) { _ ->
+            listOf(TourStep("zones", TourPlace.Player, R.string.gs_player_t, R.string.gs_player_b, art = TourArt.PLAYER_ZONES))
         },
 
-        Guide("settings", R.string.guide_settings, GuideGroup.START) { taps ->
-            listOf(gear(taps).copy(onlyIf = { true }))
+        Guide("settings", R.string.guide_settings, R.string.guide_settings_short, GuideGroup.START) { taps ->
+            listOf(
+                gear(taps).copy(onlyIf = { true }),
+                TourStep("in", TourPlace.SettingsHome, R.string.gs_settings_in_t, R.string.gs_settings_in_b, target = TourTargets.BACK)
+            )
         },
 
         // In parts, any of which can be skipped (or started on its own from the list).
-        Guide(SAFE, R.string.guide_safe, GuideGroup.SAFE) { taps ->
+        Guide(SAFE, R.string.guide_safe, R.string.guide_safe_short, GuideGroup.SAFE) { taps ->
             val pw = R.string.gp_password
             val lock = R.string.gp_lock
             val vol = R.string.gp_volume
@@ -130,80 +176,132 @@ object Guides {
             listOf(
                 gear(taps, pw),
                 tile("SAFETY", pw),
-                TourStep("password", TourPlace.Section("SAFETY"), part = pw, target = TourTargets.PASSWORD, advanceOn = TourSignal.PASSWORD_SET,
-                    onlyIf = { !it.settingsLocked }),
-                TourStep("lock", TourPlace.Section("SAFETY"), part = lock, target = TourTargets.CHILD_LOCK, advanceOn = TourSignal.CHILD_LOCK_ON,
-                    onlyIf = { !it.childLock }),
+                TourStep(
+                    "password", TourPlace.Section("SAFETY"), R.string.tour_tap, R.string.gs_safe_pin_b, titleArg = R.string.settings_password_set,
+                    part = pw, target = TourTargets.PASSWORD, advanceOn = TourSignal.PASSWORD_SET, anchor = TourAnchor.ROW_END,
+                    onlyIf = { !it.settingsLocked }
+                ),
+                TourStep(
+                    "lock", TourPlace.Section("SAFETY"), R.string.tour_turn_on, R.string.gs_safe_lock_b, titleArg = R.string.settings_child_lock_title,
+                    part = lock, target = TourTargets.CHILD_LOCK, advanceOn = TourSignal.CHILD_LOCK_ON, anchor = TourAnchor.ROW_END,
+                    onlyIf = { !it.childLock }
+                ),
                 // Locked in: this is the way back out.
-                TourStep("unpin", TourPlace.Section("SAFETY"), R.string.gs_safe_unpin_t, part = lock, target = TourTargets.UNPIN, onlyIf = { it.childLock }),
-                TourStep("volume", TourPlace.Section("PLAYBACK"), part = vol, target = TourTargets.VOLUME, live = true, gesture = TourGesture.SLIDE),
-                TourStep("grip", TourPlace.Section("SAFETY"), part = grip, target = TourTargets.GRIP, live = true, gesture = TourGesture.TAP, listIndex = 1)
+                TourStep(
+                    "unpin", TourPlace.Section("SAFETY"), R.string.gs_safe_unpin_t, R.string.gs_safe_unpin_b, bodyArg = R.string.settings_unpin_now,
+                    part = lock, target = TourTargets.UNPIN, onlyIf = { it.childLock }
+                ),
+                TourStep(
+                    "volume", TourPlace.Section("PLAYBACK"), R.string.gs_safe_volume_t, R.string.gs_safe_volume_b,
+                    part = vol, target = TourTargets.VOLUME, live = true, gesture = TourGesture.SLIDE, anchor = TourAnchor(0.5f, 0.66f)
+                ),
+                TourStep(
+                    "grip", TourPlace.Section("SAFETY"), R.string.gs_safe_grip_t, R.string.gs_safe_grip_b, titleArg = R.string.settings_grip_normal,
+                    part = grip, target = TourTargets.GRIP, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW, listIndex = 1
+                ),
+                TourStep(
+                    "ready", TourPlace.Section("SAFETY"), R.string.gs_safe_ready_t, R.string.gs_safe_ready_b, bodyArg = R.string.settings_section_safety_title
+                )
             )
         },
 
-        Guide("sleep", R.string.guide_sleep, GuideGroup.BEDTIME) { taps ->
+        Guide("sleep", R.string.guide_sleep, R.string.guide_sleep_short, GuideGroup.BEDTIME) { taps ->
             listOf(
                 gear(taps),
                 tile("BEDTIME"),
-                TourStep("timer", TourPlace.Section("BEDTIME"), target = TourTargets.SLEEP, live = true, gesture = TourGesture.TAP),
-                TourStep("light", TourPlace.Section("BEDTIME"), target = TourTargets.NIGHT_LIGHT, live = true, gesture = TourGesture.TAP, listIndex = 2)
+                TourStep(
+                    "timer", TourPlace.Section("BEDTIME"), R.string.gs_sleep_timer_t, R.string.gs_sleep_timer_b,
+                    target = TourTargets.SLEEP, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.FIRST_CHOICE
+                ),
+                TourStep(
+                    "light", TourPlace.Section("BEDTIME"), R.string.gs_sleep_light_t, R.string.gs_sleep_light_b, bodyArg = R.string.settings_night_light_bedtime,
+                    target = TourTargets.NIGHT_LIGHT, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW, listIndex = 2
+                )
             )
         },
 
-        Guide("bedtime_hours", R.string.guide_bedtime_hours, GuideGroup.BEDTIME, plus = true, plusReason = PlusReason.BEDTIME) { taps ->
+        Guide("bedtime_hours", R.string.guide_bedtime_hours, R.string.guide_bedtime_hours_short, GuideGroup.BEDTIME, plus = true, plusReason = PlusReason.BEDTIME) { taps ->
             listOf(
                 gear(taps),
                 tile("BEDTIME"),
-                TourStep("hours", TourPlace.Section("BEDTIME"), target = TourTargets.BEDTIME_HOURS, live = true, gesture = TourGesture.TAP, listIndex = 1),
-                TourStep("what", TourPlace.Section("BEDTIME"), art = TourArt.BEDTIME, target = TourTargets.BEDTIME_HOURS, listIndex = 1)
+                TourStep(
+                    "hours", TourPlace.Section("BEDTIME"), R.string.tour_turn_on, R.string.gs_bed_hours_b, titleArg = R.string.settings_bedtime_use,
+                    target = TourTargets.BEDTIME_HOURS, advanceOn = TourSignal.BEDTIME_ON, anchor = TourAnchor.ROW_END, listIndex = 1,
+                    onlyIf = { !it.bedtimeOn }
+                ),
+                // The times only show once bedtime hours are on.
+                TourStep(
+                    "times", TourPlace.Section("BEDTIME"), R.string.gs_bed_times_t, R.string.gs_bed_times_b,
+                    target = TourTargets.BEDTIME_TIMES, live = true, listIndex = 1
+                ),
+                TourStep("what", TourPlace.Section("BEDTIME"), R.string.gs_bed_what_t, art = TourArt.BEDTIME)
             )
         },
 
-        Guide("pictures", R.string.guide_pictures, GuideGroup.YOURS, needsCards = true) { taps ->
-            intoEditor(taps) + TourStep("tracks", TourPlace.Editor, R.string.gs_pictures_t, target = TourTargets.EDITOR_TRACKS, live = true)
+        Guide("pictures", R.string.guide_pictures, R.string.guide_pictures_short, GuideGroup.YOURS, needsCards = true) { taps ->
+            intoEditor(taps) + TourStep(
+                "tracks", TourPlace.Editor, R.string.tour_tap, R.string.gs_pictures_b, titleArg = R.string.editor_pick,
+                target = TourTargets.EDITOR_PICK, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW
+            )
         },
 
-        Guide("sticker", R.string.guide_sticker, GuideGroup.YOURS, needsCards = true) { taps ->
-            intoEditor(taps) + TourStep("sticker", TourPlace.Editor, target = TourTargets.EDITOR_STICKER, live = true, gesture = TourGesture.TAP)
+        Guide("sticker", R.string.guide_sticker, R.string.guide_sticker_short, GuideGroup.YOURS, needsCards = true) { taps ->
+            intoEditor(taps) + TourStep(
+                "sticker", TourPlace.Editor, R.string.gs_sticker_t, R.string.gs_sticker_b,
+                target = TourTargets.EDITOR_STICKER, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW
+            )
         },
 
-        Guide("design_sticker", R.string.guide_design_sticker, GuideGroup.YOURS, plus = true, plusReason = PlusReason.STICKER, needsCards = true) { taps ->
-            intoEditor(taps) + TourStep("open", TourPlace.Editor, R.string.gs_design_open_t, target = TourTargets.EDITOR_STICKER, gesture = TourGesture.TAP)
+        Guide("design_sticker", R.string.guide_design_sticker, R.string.guide_design_sticker_short, GuideGroup.YOURS, plus = true, plusReason = PlusReason.STICKER, needsCards = true) { taps ->
+            intoEditor(taps) + TourStep(
+                "open", TourPlace.Editor, R.string.gs_design_open_t, R.string.gs_design_open_b,
+                target = TourTargets.EDITOR_STICKER, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.BELOW
+            )
         },
 
-        Guide("share", R.string.guide_share, GuideGroup.CARDS, needsCards = true) { taps ->
+        Guide("share", R.string.guide_share, R.string.guide_share_short, GuideGroup.CARDS, needsCards = true) { taps ->
             listOf(
                 gear(taps),
                 tile("CARDS"),
-                TourStep("icon", TourPlace.Section("CARDS"), R.string.gs_share_icon_t, target = TourTargets.FIRST_CARD_SHARE, gesture = TourGesture.TAP, listIndex = 2),
-                TourStep("receive", TourPlace.Section("CARDS"), R.string.gs_share_receive_t, art = TourArt.HOLD_CARD)
+                // Look, don't touch: tapping it would leave BoopBox for the share sheet. So no hand either.
+                TourStep("icon", TourPlace.Section("CARDS"), R.string.gs_share_icon_t, R.string.gs_share_icon_b, target = TourTargets.FIRST_CARD_SHARE, listIndex = 2),
+                TourStep("receive", TourPlace.Section("CARDS"), R.string.gs_share_receive_t, R.string.gs_share_receive_b, art = TourArt.HOLD_CARD)
             )
         },
 
-        Guide("backup", R.string.guide_backup, GuideGroup.CARDS) { taps ->
+        Guide("backup", R.string.guide_backup, R.string.guide_backup_short, GuideGroup.CARDS) { taps ->
             listOf(
                 gear(taps),
                 tile("ACCOUNTS"),
-                TourStep("save", TourPlace.Section("ACCOUNTS"), target = TourTargets.BACKUP, live = true, gesture = TourGesture.TAP, listIndex = 2)
+                TourStep(
+                    "save", TourPlace.Section("ACCOUNTS"), R.string.tour_tap, R.string.gs_backup_b,
+                    titleArg = R.string.settings_backup_save, bodyArg = R.string.settings_backup_restore,
+                    target = TourTargets.BACKUP, live = true, gesture = TourGesture.TAP, anchor = TourAnchor(0.8f, 0.7f), listIndex = 2
+                )
             )
         },
 
-        Guide("shelf", R.string.guide_shelf, GuideGroup.CARDS, plus = true, plusReason = PlusReason.PICKER) { taps ->
+        Guide("shelf", R.string.guide_shelf, R.string.guide_shelf_short, GuideGroup.CARDS, plus = true, plusReason = PlusReason.PICKER) { taps ->
             listOf(
                 gear(taps),
                 tile("PICKER"),
-                TourStep("switch", TourPlace.Section("PICKER"), target = TourTargets.SHELF, live = true, gesture = TourGesture.TAP),
-                // Then on the player: hold the logo.
-                TourStep("use", TourPlace.Player, R.string.gs_shelf_use_t, target = TourTargets.LOGO, gesture = TourGesture.HOLD)
+                TourStep(
+                    "switch", TourPlace.Section("PICKER"), R.string.tour_turn_on, R.string.gs_shelf_switch_b, titleArg = R.string.settings_logo_picker_title,
+                    target = TourTargets.SHELF, live = true, gesture = TourGesture.TAP, anchor = TourAnchor.ROW_END,
+                    onlyIf = { !it.shelfOn }
+                ),
+                // Then on the player: hold the logo. Shown, not done: the shelf would open over the guide.
+                TourStep("use", TourPlace.Player, R.string.gs_shelf_use_t, R.string.gs_shelf_use_b, target = TourTargets.LOGO, gesture = TourGesture.HOLD)
             )
         },
 
-        // Splitting happens in a full-screen editor of its own, out of the spotlight's reach: three short lines.
-        Guide("split", R.string.guide_split, GuideGroup.CARDS, plus = true, plusReason = PlusReason.SPLIT) { _ ->
+        // Splitting happens in a full-screen editor of its own, and only cards that play one long file have the
+        // button: out of the spotlight's reach, so three short cards say where it is and what to do there.
+        Guide("split", R.string.guide_split, R.string.guide_split_short, GuideGroup.CARDS, plus = true, plusReason = PlusReason.SPLIT) { _ ->
             listOf(
-                TourStep("open", TourPlace.Anywhere, R.string.gs_split_open_t),
-                TourStep("split", TourPlace.Anywhere, R.string.gs_split_find_t),
-                TourStep("adjust", TourPlace.Anywhere, R.string.gs_split_adjust_t)
+                TourStep("open", TourPlace.Anywhere, R.string.gs_split_open_t, R.string.gs_split_open_b),
+                TourStep("split", TourPlace.Anywhere, R.string.tour_tap, R.string.gs_split_find_b, titleArg = R.string.editor_split_into_songs),
+                TourStep("adjust", TourPlace.Anywhere, R.string.gs_split_adjust_t, R.string.gs_split_adjust_b, art = TourArt.SPLIT)
             )
         }
     )
@@ -213,6 +311,38 @@ object Guides {
     /** The parts of a guide in parts, in order (empty for a guide in one go). */
     fun parts(guide: Guide): List<Int> = guide.steps(2).mapNotNull { it.part }.distinct()
 
-    /** Steps a guide has, for "3 steps" in the list (both ways through, for a guide that branches). */
-    fun stepCount(guide: Guide): Int = guide.steps(2).count { it.id != "choose" }
+    /**
+     * How many steps follow the one at [index] the way a guide is going: it follows [TourStep.goTo], leaves out steps
+     * that don't apply in [ctx], and stops at the guide's end or at a step of choices (which it counts).
+     * [throughChoices] = carry on past a step of choices along its first choice, for counting a whole guide.
+     */
+    fun stepsAfter(steps: List<TourStep>, index: Int, ctx: TourContext, throughChoices: Boolean = false): Int {
+        fun indexOf(id: String?) = id?.let { wanted -> steps.indexOfFirst { it.id == wanted } }?.takeIf { it >= 0 }
+        val seen = mutableSetOf(index)
+        var count = 0
+        var i = index
+        while (true) {
+            val step = steps[i]
+            if (step.ends) break
+            val choice = step.choices.firstOrNull { it.goTo != null }?.goTo
+            if (step.choices.isNotEmpty() && !(throughChoices && choice != null)) break
+            var next = indexOf(choice) ?: indexOf(step.goTo) ?: (i + 1)
+            while (next in steps.indices && !steps[next].onlyIf(ctx)) next++
+            if (next !in steps.indices || !seen.add(next)) break
+            count++
+            i = next
+        }
+        return count
+    }
+
+    /**
+     * Steps a guide has when started from the list in Help, for "3 steps" there: settings are already open, so
+     * "tap the gear" isn't one of them; a guide that branches is counted along its first way through.
+     */
+    fun stepCount(guide: Guide): Int {
+        val steps = guide.steps(2)
+        val ctx = TourContext(onPlayer = false, onEditor = false, settingsLocked = false, hasCards = true, plus = true)
+        val first = steps.indexOfFirst { it.onlyIf(ctx) }
+        return if (first < 0) 0 else 1 + stepsAfter(steps, first, ctx, throughChoices = true)
+    }
 }

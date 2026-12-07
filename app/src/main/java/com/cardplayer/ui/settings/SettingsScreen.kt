@@ -208,6 +208,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
     val passwordSet = SettingsLock.isLocked(settings)
     LaunchedEffect(passwordSet) { if (passwordSet) viewModel.tour.signal(TourSignal.PASSWORD_SET) }
     LaunchedEffect(settings.childLock) { if (settings.childLock) viewModel.tour.signal(TourSignal.CHILD_LOCK_ON) }
+    LaunchedEffect(settings.bedtimeEnabled) { if (settings.bedtimeEnabled) viewModel.tour.signal(TourSignal.BEDTIME_ON) }
     LaunchedEffect(tourStep?.id, tourRunning?.guide?.id) {
         when (val place = tourStep?.place) {
             TourPlace.SettingsHome -> {
@@ -681,8 +682,9 @@ private fun LazyListScope.cardsSection(
         val context = LocalContext.current
         val first = card.uid == shown.firstOrNull()?.uid
         CardRow(
-            // The first card is the one the guides point at ("tap a card", "the share icon").
-            modifier = if (first) Modifier.tourTarget(TourTargets.FIRST_CARD) else Modifier,
+            // The first card is the one the guides point at ("tap a card", "the share icon"): its picture and name
+            // for opening it, so its share and play buttons stay out of the spotlight.
+            openModifier = if (first) Modifier.tourTarget(TourTargets.FIRST_CARD) else Modifier,
             shareModifier = if (first) Modifier.tourTarget(TourTargets.FIRST_CARD_SHARE) else Modifier,
             card = card,
             pixel = settings.pixelArt,
@@ -1181,8 +1183,11 @@ private fun LazyListScope.bedtimeSection(settings: AppSettings, plus: Boolean, v
                     checked = settings.bedtimeEnabled
                 ) { v -> viewModel.updateSettings { it.copy(bedtimeEnabled = v) } }
                 if (settings.bedtimeEnabled) {
-                    TimeRow(stringResource(R.string.settings_bedtime_starts), settings.bedtimeStart) { v -> viewModel.updateSettings { it.copy(bedtimeStart = v) } }
-                    TimeRow(stringResource(R.string.settings_bedtime_ends), settings.bedtimeEnd) { v -> viewModel.updateSettings { it.copy(bedtimeEnd = v) } }
+                    // The two together are what "set when bedtime starts and ends" points at.
+                    Column(Modifier.tourTarget(TourTargets.BEDTIME_TIMES), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TimeRow(stringResource(R.string.settings_bedtime_starts), settings.bedtimeStart) { v -> viewModel.updateSettings { it.copy(bedtimeStart = v) } }
+                        TimeRow(stringResource(R.string.settings_bedtime_ends), settings.bedtimeEnd) { v -> viewModel.updateSettings { it.copy(bedtimeEnd = v) } }
+                    }
                     SettingRow(
                         title = stringResource(R.string.settings_bedtime_volume, settings.bedtimeVolumeCapPercent),
                         below = {
@@ -1511,6 +1516,8 @@ private fun CardRow(
     onShare: () -> Unit,
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
+    /** On the part of the row that opens the card: its picture and name. */
+    openModifier: Modifier = Modifier,
     shareModifier: Modifier = Modifier,
     extra: @Composable () -> Unit = {}
 ) {
@@ -1524,6 +1531,7 @@ private fun CardRow(
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Row(Modifier.weight(1f).then(openModifier), verticalAlignment = Alignment.CenterVertically) {
             // The card as it looks in the hand: its sticker, or its picture on a card of its own colour.
             CardSticker(
                 sticker = card.stickerIfThere(),
@@ -1556,6 +1564,7 @@ private fun CardRow(
                     )
                 }
                 extra()
+            }
             }
             IconButton(onClick = onShare, modifier = shareModifier) {
                 Icon(Icons.Default.Share, contentDescription = stringResource(R.string.editor_send_boop), tint = MaterialTheme.colorScheme.onSurfaceVariant)

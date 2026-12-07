@@ -2,8 +2,6 @@ package com.cardplayer.ui.tour
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,20 +15,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.cardplayer.R
-import com.cardplayer.ui.PlusBadge
 import com.cardplayer.ui.settings.SettingRow
 import com.cardplayer.ui.settings.SettingsGroup
 
 /**
- * Settings → Help → "Show me how": every guide as the question it answers, grouped. A guide in parts lists its
- * parts under it, each startable on its own. Plus guides on a free install ask first, then play look-only.
+ * Settings → Help → "Show me how": every guide as the question it answers, grouped, with a line under each saying
+ * how long it is (or that it was seen, or is part of Plus). A guide in parts lists its parts under it, numbered,
+ * each startable on its own. Plus guides on a free install ask first, then play look-only.
  */
 @Composable
 fun GuideList(
@@ -42,7 +40,10 @@ fun GuideList(
 ) {
     var askPlus by remember { mutableStateOf<Guide?>(null) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.guides_title), style = MaterialTheme.typography.titleLarge)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.guides_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.guides_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         GuideGroup.entries.forEach { group ->
             val guides = Guides.all.filter { it.listed && it.group == group }
             if (guides.isEmpty()) return@forEach
@@ -51,28 +52,37 @@ fun GuideList(
                     val locked = guide.plus && !plus
                     val waitsForCard = guide.needsCards && !hasCards
                     val start = { part: Int? -> if (locked) askPlus = guide else onStart(guide, false, part) }
+                    val steps = remember(guide.id) { Guides.stepCount(guide) }
+                    val parts = remember(guide.id) { Guides.parts(guide) }
+                    // The note line carries it all, so the question keeps the row's whole width:
+                    // "⭐ Plus · 4 steps", "✓ Seen", "4 parts".
+                    val state = when {
+                        waitsForCard -> stringResource(R.string.guides_needs_card)
+                        guide.id in seen -> "✓ " + stringResource(R.string.guides_done)
+                        parts.isNotEmpty() -> pluralStringResource(R.plurals.guides_parts, parts.size, parts.size)
+                        else -> pluralStringResource(R.plurals.guides_steps, steps, steps)
+                    }
                     SettingRow(
                         title = stringResource(guide.titleRes),
-                        note = when {
-                            waitsForCard -> stringResource(R.string.guides_needs_card)
-                            guide.id in seen -> "✓ " + stringResource(R.string.guides_done)
-                            else -> pluralStringResource(R.plurals.guides_steps, Guides.stepCount(guide), Guides.stepCount(guide))
-                        },
+                        note = if (guide.plus) "⭐ " + stringResource(R.string.plus_badge) + " · " + state else state,
                         enabled = !waitsForCard,
                         onClick = { start(null) },
-                        control = {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                // Just bought Plus: its guides are new until opened.
-                                if (guide.plus && plus && guide.id !in seen) NewBadge()
-                                if (guide.plus) PlusBadge()
-                            }
-                        }
+                        // Just bought Plus: its guides are new until opened.
+                        control = if (guide.plus && plus && guide.id !in seen) ({ NewBadge() }) else null
                     )
-                    // A guide in parts: each part on its own row, startable by itself.
-                    Guides.parts(guide).forEach { part ->
+                    // A guide in parts: each part on its own row, numbered, startable by itself.
+                    parts.forEachIndexed { i, part ->
                         SettingRow(
                             title = stringResource(part),
-                            leading = { Spacer(Modifier.width(16.dp)) },
+                            leading = {
+                                Text(
+                                    "${i + 1}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.width(24.dp)
+                                )
+                            },
                             onClick = { start(part) }
                         )
                     }

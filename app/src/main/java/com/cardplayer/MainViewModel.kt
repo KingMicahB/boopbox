@@ -205,7 +205,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     settingsLocked = SettingsLock.isLocked(app.settings.settings.value),
                     hasCards = app.cards.cards.value.isNotEmpty(),
                     plus = Plus.isActive,
-                    childLock = app.settings.settings.value.childLock
+                    childLock = app.settings.settings.value.childLock,
+                    bedtimeOn = app.settings.settings.value.bedtimeEnabled,
+                    shelfOn = app.settings.settings.value.holdLogoToPick
                 )
             },
             gearTapsSource = { app.settings.settings.value.gearTaps }

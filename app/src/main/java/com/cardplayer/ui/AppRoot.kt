@@ -1,6 +1,8 @@
 package com.cardplayer.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import com.cardplayer.R
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,8 +82,8 @@ fun AppRoot(
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     tourRegistry.active = running?.step?.target
 
-    // First launch, nothing set up yet: "Want some help?", which leads to the guides in Help. The only guide that
-    // ever starts by itself, and only once; every other guide is started from Help.
+    // First launch, nothing set up yet: "New to BoopBox?", which offers the first-card guide or the way to the guides
+    // in Help. The only guide that ever starts by itself, and only once; every other guide is started from Help.
     LaunchedEffect(Unit) {
         if (!TourPrefs.firstRunOffered(context)) {
             TourPrefs.setFirstRunOffered(context)
@@ -153,12 +155,18 @@ fun AppRoot(
         running?.let { r ->
             TourOverlay(
                 running = r,
+                total = tour.total(r),
                 registry = tourRegistry,
                 actions = TourActions(
                     next = { tour.next() },
+                    skip = { tour.skip() },
                     back = { tour.previous() },
                     skipPart = { tour.skipPart() },
-                    end = { tour.finish() },
+                    // Closed half way: say where it can be found again.
+                    end = {
+                        tour.finish()
+                        Toast.makeText(context, R.string.tour_closed, Toast.LENGTH_LONG).show()
+                    },
                     choose = { tour.choose(it) },
                     getPlus = {
                         tour.finish()

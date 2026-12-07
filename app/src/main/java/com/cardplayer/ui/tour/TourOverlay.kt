@@ -2,13 +2,18 @@ package com.cardplayer.ui.tour
 
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.foundation.background
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -23,6 +28,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -52,6 +58,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -77,7 +84,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.cardplayer.R
-import com.cardplayer.billing.Plus
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -122,6 +128,7 @@ private fun Modifier.blockTouches(): Modifier = pointerInput(Unit) {
 /** What the overlay's buttons do. */
 class TourActions(
     val next: () -> Unit,
+    val skip: () -> Unit,
     val back: () -> Unit,
     val skipPart: () -> Unit,
     val end: () -> Unit,
@@ -133,9 +140,10 @@ class TourActions(
  * A guide over the whole app: the screen dimmed except a hole round the step's target, a pulsing ring round the
  * hole, and a card saying what to do. On a step that wants something done the hole stays live (taps there reach
  * the real button); a look-only step or a Plus preview lets nothing through.
+ * @param total how many steps the guide has the way it is going ([TourController.total]); null = not known yet.
  */
 @Composable
-fun TourOverlay(running: TourController.Running, registry: TourRegistry, actions: TourActions) {
+fun TourOverlay(running: TourController.Running, total: Int?, registry: TourRegistry, actions: TourActions) {
     val step = running.step
     val density = LocalDensity.current
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -206,9 +214,11 @@ fun TourOverlay(running: TourController.Running, registry: TourRegistry, actions
                     Rect(0f, hole.top, hole.left, hole.bottom),
                     Rect(hole.right, hole.top, w, hole.bottom)
                 ).filter { it.width > 0f && it.height > 0f }.forEach { r ->
+                    // Screen coordinates, not start / end: the hole is where it is in right-to-left languages too.
                     Box(
                         Modifier
-                            .offset { IntOffset(r.left.roundToInt(), r.top.roundToInt()) }
+                            .align(AbsoluteAlignment.TopLeft)
+                            .absoluteOffset { IntOffset(r.left.roundToInt(), r.top.roundToInt()) }
                             .size(with(density) { r.width.toDp() }, with(density) { r.height.toDp() })
                             .blockTouches()
                     )
@@ -216,19 +226,30 @@ fun TourOverlay(running: TourController.Running, registry: TourRegistry, actions
             }
         }
 
-        // The card: on the side of the screen with more room, at the top when the screen is left clear, else centred.
+        // The hand: where to touch, and how. Its fingertip goes where the step says, so it never sits on the words.
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val handSize = 40.dp
+        val handPx = with(density) { handSize.toPx() }
+        val tip = hole?.takeIf { step.hand != TourGesture.NONE }?.let { h ->
+            val fx = if (rtl) 1f - step.anchor.x else step.anchor.x
+            Offset(h.left + h.width * fx, h.top + h.height * step.anchor.y)
+        }
+        // How far the hand hangs out under the spotlight: the card keeps clear of it.
+        val handBelow = if (tip != null && hole != null) (tip.y + handPx - hole.bottom).coerceAtLeast(0f) else 0f
+
+        // The card: on the side of the screen with more room; under the app bar when the screen is left clear; else centred.
         val gap = with(density) { 16.dp.toPx() }
         val roomAbove = hole?.top ?: 0f
         val roomBelow = if (hole == null) 0f else screen.height - hole.bottom
         val above = hole != null && roomAbove > roomBelow
-        // A tall spotlight (a whole section) leaves no room beside it: the card sits at the bottom, over it.
-        val cramped = hole != null && maxOf(roomAbove, roomBelow) < with(density) { 260.dp.toPx() }
+        // A tall spotlight (a whole list) leaves no room beside it: the card sits at the bottom, over its end.
+        val cramped = hole != null && maxOf(roomAbove, roomBelow) < with(density) { 280.dp.toPx() }
         val safe = WindowInsets.safeDrawing
         val cardModifier = when {
             hole == null && !dim -> Modifier
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(safe)
-                .padding(top = 12.dp)
+                .padding(top = 64.dp)
             hole == null -> Modifier
                 .align(Alignment.Center)
                 .windowInsetsPadding(safe)
@@ -242,14 +263,12 @@ fun TourOverlay(running: TourController.Running, registry: TourRegistry, actions
                 .windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
             else -> Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = with(density) { (hole.bottom + gap).toDp() })
+                .padding(top = with(density) { (hole.bottom + gap + handBelow).toDp() })
                 .windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
         }
-        // The hand: where to touch, and how.
-        if (hole != null && step.hand != TourGesture.NONE) {
-            TourHand(step.hand, Offset(hole.center.x, hole.center.y), Modifier)
-        }
-        TourCard(running, actions, cardModifier.padding(horizontal = 20.dp).widthIn(max = 440.dp))
+        TourCard(running, total, actions, cardModifier.padding(horizontal = 16.dp).widthIn(max = 440.dp))
+        // Over the card, should they ever meet: the hand is the thing to look at.
+        if (tip != null) key(running.guide.id, step.id) { TourHand(step.hand, tip, handSize) }
     }
 }
 
@@ -264,17 +283,25 @@ private fun TourPlace.screenKind(): Int = when (this) {
 /**
  * A pointing hand whose fingertip sits on [at] (overlay coordinates), acting out [gesture]: a press, two quick
  * presses, a long press with a ring filling, or a slide sideways. Each press sends a ripple out from the fingertip.
+ * After showing it twice the hand goes faint, so it stops competing with the thing it points at.
  * It is only drawn: touches go straight through it.
  */
 @Composable
-private fun TourHand(gesture: TourGesture, at: Offset, modifier: Modifier) {
+private fun TourHand(gesture: TourGesture, at: Offset, size: Dp) {
     val density = LocalDensity.current
+    val period = if (gesture == TourGesture.HOLD) 2200 else 1400
     val t by rememberInfiniteTransition(label = "hand").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(if (gesture == TourGesture.HOLD) 2200 else 1400, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(period, easing = LinearEasing), RepeatMode.Restart),
         label = "t"
     )
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(period * 2L)
+        shown = true
+    }
+    val strength by animateFloatAsState(if (shown) 0.45f else 1f, tween(700), label = "strength")
     // How far pressed (0 = up, 1 = down) and where the ripple is (0..1, or -1 for none), through one loop.
     fun press(from: Float, to: Float) = when {
         t < from || t > to -> 0f
@@ -310,9 +337,9 @@ private fun TourHand(gesture: TourGesture, at: Offset, modifier: Modifier) {
     val ringColour = Color.White
     val travel = with(density) { 48.dp.toPx() }
     val tip = Offset(at.x + slide * travel, at.y)
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = strength }) {
         if (ripple >= 0f) {
-            drawCircle(ringColour.copy(alpha = (1f - ripple) * 0.9f), radius = 8.dp.toPx() + 28.dp.toPx() * ripple, center = tip, style = Stroke(3.dp.toPx()))
+            drawCircle(ringColour.copy(alpha = (1f - ripple) * 0.9f), radius = 8.dp.toPx() + 26.dp.toPx() * ripple, center = tip, style = Stroke(3.dp.toPx()))
         }
         if (holdRing >= 0f) {
             val r = 30.dp.toPx()
@@ -326,153 +353,144 @@ private fun TourHand(gesture: TourGesture, at: Offset, modifier: Modifier) {
                 style = Stroke(4.dp.toPx())
             )
         }
-        if (gesture == TourGesture.SLIDE) {
-            drawLine(ringColour.copy(alpha = 0.5f), Offset(at.x - travel, at.y), Offset(at.x + travel, at.y), strokeWidth = 3.dp.toPx())
-        }
     }
-    // The emoji's fingertip is at the middle of its top edge.
-    val size = 44.dp
+    // The emoji's fingertip is at the middle of its top edge. Placed in screen coordinates (not start / end), like the rings.
     val sizePx = with(density) { size.toPx() }
-    Text(
-        "👆",
-        fontSize = with(density) { (sizePx * 0.8f).toSp() },
-        modifier = Modifier
-            .offset { IntOffset((tip.x - sizePx / 2).roundToInt(), (tip.y - sizePx * 0.08f).roundToInt()) }
-            .size(size)
-            .graphicsLayer {
-                val k = 1f - 0.12f * pressed
-                scaleX = k
-                scaleY = k
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
-                translationY = -10.dp.toPx() * (1f - pressed)
-            }
-    )
+    Box(Modifier.fillMaxSize()) {
+        Text(
+            "👆",
+            fontSize = with(density) { (sizePx * 0.8f).toSp() },
+            modifier = Modifier
+                .align(AbsoluteAlignment.TopLeft)
+                .absoluteOffset { IntOffset((tip.x - sizePx / 2).roundToInt(), (tip.y - sizePx * 0.08f).roundToInt()) }
+                .size(size)
+                .clearAndSetSemantics { }
+                .graphicsLayer {
+                    val k = 1f - 0.12f * pressed
+                    scaleX = k
+                    scaleY = k
+                    alpha = strength
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                    translationY = -8.dp.toPx() * (1f - pressed)
+                }
+        )
+    }
 }
 
 /**
- * The guide's card: a short title when one is needed, a moving picture, the choices, and the controls as icons:
- * ‹ back a step, dots for how far along, » skip this part, › next (on a "your turn" step: skip it), ✕ stop.
- * A step that is only "touch here" has no words at all: the card shrinks to its controls.
+ * The guide's card. Top to bottom: which guide this is and how far along ("Your first card · Step 2 of 5", or the
+ * part of a guide in parts), what to do in one line, why in another, a captioned picture where one helps, the
+ * choices, "your turn" on a step that waits for the real thing to be used, and the buttons, in words:
+ * Back, Skip this part, Skip, Next / Done.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TourCard(running: TourController.Running, actions: TourActions, modifier: Modifier) {
+private fun TourCard(running: TourController.Running, total: Int?, actions: TourActions, modifier: Modifier) {
     val step = running.step
+    val guide = running.guide
     val preview = running.preview
     val waits = step.advanceOn != null && !preview
-    val parts = running.parts
+    val parts = remember(guide.id) { Guides.parts(guide) }
     val prev = running.history.lastOrNull()?.let { running.steps[it] }
-    val canGoBack = prev != null && !(step.place == TourPlace.Editor && prev.place.screenKind() != 2)
+    // No going back into the card editor, or out of it: a guide can't put the grown-up back in the card they were in.
+    val canGoBack = prev != null && (step.place == TourPlace.Editor) == (prev.place == TourPlace.Editor)
     val canSkipPart = step.part != null && step.part != parts.lastOrNull()
-    val wordless = step.titleRes == 0 && step.bodyRes == 0 && step.art == null && step.choices.isEmpty()
+    val canSkip = waits && step.canSkip
+    val hasNext = !waits && step.choices.isEmpty()
+
+    val caption = when {
+        step.part != null -> stringResource(R.string.tour_part_of, parts.indexOf(step.part) + 1, parts.size) + " · " + stringResource(step.part)
+        total != null && total > 1 -> stringResource(guide.shortRes) + " · " + stringResource(R.string.tour_step_of, running.number.coerceAtMost(total), total)
+        else -> stringResource(guide.shortRes)
+    }
+    val title = if (step.titleArg != 0) stringResource(step.titleRes, stringResource(step.titleArg)) else stringResource(step.titleRes)
+    val body = when {
+        step.bodyRes == 0 -> null
+        step.bodyArg != 0 -> stringResource(step.bodyRes, stringResource(step.bodyArg))
+        else -> stringResource(step.bodyRes)
+    }
+
     Surface(
-        shape = RoundedCornerShape(if (wordless) 32.dp else 24.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 12.dp,
         modifier = modifier
     ) {
         Column(
             Modifier
-                .padding(horizontal = 8.dp, vertical = if (wordless) 2.dp else 8.dp)
+                .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 10.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (!wordless) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(start = 12.dp, top = 4.dp)) {
-                        if (preview) {
-                            Text("⭐ " + stringResource(R.string.tour_plus_preview), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        }
-                        if (step.titleRes != 0) {
-                            Text(stringResource(step.titleRes), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    if (preview) {
+                        Text("⭐ " + stringResource(R.string.tour_plus_preview), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                     }
-                    CloseButton(actions)
-                }
-                step.art?.let { TourArtwork(it, Modifier.padding(horizontal = 12.dp)) }
-                if (step.bodyRes != 0) {
                     Text(
-                        stringResource(step.bodyRes, Plus.FREE_CARD_LIMIT),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                        caption,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                IconButton(onClick = actions.end) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.tour_end), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                if (body != null) {
+                    Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                step.art?.let { TourArtwork(it, Modifier.padding(top = 4.dp)) }
                 if (step.choices.isNotEmpty()) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         step.choices.forEachIndexed { i, c ->
                             when {
-                                i == 0 -> Button(onClick = { actions.choose(c) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(c.labelRes)) }
+                                i == 0 -> Button(onClick = { actions.choose(c) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(c.labelRes), textAlign = TextAlign.Center) }
                                 c.goTo == null && c.startGuide == null -> TextButton(onClick = { actions.choose(c) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(c.labelRes)) }
-                                else -> OutlinedButton(onClick = { actions.choose(c) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(c.labelRes)) }
+                                else -> OutlinedButton(onClick = { actions.choose(c) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(c.labelRes), textAlign = TextAlign.Center) }
                             }
                         }
                     }
                 }
+                // Waiting for the real thing to be used: say so, or the card looks stuck.
+                if (waits) {
+                    Text(stringResource(R.string.tour_your_turn), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                }
             }
-            // The controls. A step of choices only needs ‹ (and ✕, above).
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp)) {
+            // The buttons, in words. A card of choices with nowhere to go back to has none.
+            if (canGoBack || canSkipPart || canSkip || hasNext) {
+                val quiet = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+                val snug = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+                    verticalArrangement = Arrangement.Center
+                ) {
                     if (canGoBack) {
-                        IconButton(onClick = actions.back) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.tour_back))
+                        TextButton(onClick = actions.back, colors = quiet, contentPadding = snug, modifier = Modifier.offset(x = (-10).dp)) { Text(stringResource(R.string.tour_back)) }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (canSkipPart) {
+                        TextButton(onClick = actions.skipPart, colors = quiet, contentPadding = snug) { Text(stringResource(R.string.tour_skip_part)) }
+                    }
+                    if (canSkip) {
+                        TextButton(onClick = actions.skip, colors = quiet, contentPadding = snug) {
+                            Text(stringResource(if (step.skipLabelRes != 0) step.skipLabelRes else R.string.tour_skip_step))
+                        }
+                    }
+                    if (hasNext) {
+                        when {
+                            preview && running.isLast -> Button(onClick = actions.getPlus) { Text("⭐ " + stringResource(R.string.tour_get_plus)) }
+                            running.isLast -> Button(onClick = actions.next) { Text(stringResource(R.string.tour_done)) }
+                            else -> Button(onClick = actions.next) { Text(stringResource(R.string.tour_next)) }
                         }
                     }
                 }
-                ProgressDots(running, Modifier.weight(1f))
-                if (canSkipPart) {
-                    val skipPart = stringResource(R.string.tour_skip_part)
-                    IconButton(onClick = actions.skipPart) {
-                        Text("»", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.clearAndSetSemantics { contentDescription = skipPart })
-                    }
-                }
-                when {
-                    step.choices.isNotEmpty() -> Spacer(Modifier.size(48.dp))
-                    preview && running.isLast -> Button(onClick = actions.getPlus) { Text("⭐ " + stringResource(R.string.tour_get_plus)) }
-                    running.isLast && !waits -> FilledIconButton(onClick = actions.next) {
-                        Icon(Icons.Default.Check, contentDescription = stringResource(R.string.tour_done))
-                    }
-                    // Waiting for the real thing to be used: the arrow is quieter, and skips.
-                    waits -> IconButton(onClick = actions.next) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.tour_skip_step), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    else -> FilledIconButton(onClick = actions.next) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.tour_next))
-                    }
-                }
-                if (wordless) CloseButton(actions)
             }
-        }
-    }
-}
-
-@Composable
-private fun CloseButton(actions: TourActions) {
-    IconButton(onClick = actions.end) {
-        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.tour_end), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** How far along: one dot per step (per part, for a guide in parts), the current one long and coloured. */
-@Composable
-private fun ProgressDots(running: TourController.Running, modifier: Modifier) {
-    val parts = running.parts
-    val (count, current) = when {
-        parts.isNotEmpty() -> parts.size to parts.indexOf(running.step.part).coerceAtLeast(0)
-        // A guide that branches has no single length: no dots.
-        running.steps.any { it.choices.isNotEmpty() || it.goTo != null } -> 0 to 0
-        else -> running.steps.size to running.index
-    }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        if (count > 1) repeat(count) { i ->
-            Box(
-                Modifier
-                    .size(width = if (i == current) 16.dp else 6.dp, height = 6.dp)
-                    .background(
-                        if (i == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        RoundedCornerShape(50)
-                    )
-            )
         }
     }
 }
