@@ -56,8 +56,8 @@ import com.cardplayer.data.Card
  * player: the grown-up can see at a glance that the next card tapped will get [card].
  *
  * "Save for later" keeps it as a card with no NFC card of its own (played from the Card Shelf and the card list,
- * put on a real card from its editor); "Remove" throws it away. Those two, "Replace" and "Keep it" need a double
- * tap, like the rest of the grown-up controls.
+ * put on a real card from its editor); "Remove" throws it away. All of them, "Replace" and "Keep it" too, are plain
+ * single taps.
  */
 @Composable
 fun PendingCardScreen(
@@ -251,12 +251,6 @@ fun PendingCardScreen(
                 GrownUpButton(stringResource(R.string.pending_save_for_later), onSaveForLater)
                 GrownUpButton(stringResource(R.string.common_remove), onRemove)
             }
-            Text(
-                text = stringResource(R.string.pending_double_tap),
-                color = Color.White.copy(alpha = 0.35f),
-                fontSize = 11.sp,
-                modifier = Modifier.padding(top = 4.dp)
-            )
         }
 
         // A card that is already in use was tapped: replace what it plays, or keep it.
@@ -293,12 +287,6 @@ fun PendingCardScreen(
                         GrownUpButton(stringResource(R.string.pending_keep), onKeep)
                         GrownUpButton(stringResource(R.string.pending_replace), { onReplace(prompt) }, background = accent.copy(alpha = 0.7f))
                     }
-                    Text(
-                        text = stringResource(R.string.pending_double_tap),
-                        color = Color.White.copy(alpha = 0.35f),
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
                 }
             }
         }
@@ -367,12 +355,12 @@ fun ReceivingOverlay(state: ReceiveState, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun GrownUpButton(label: String, onDoubleTap: () -> Unit, background: Color = Color.White.copy(alpha = 0.12f)) {
+private fun GrownUpButton(label: String, onClick: () -> Unit, background: Color = Color.White.copy(alpha = 0.12f)) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(background)
-            .pointerInput(onDoubleTap) { detectTapGestures(onDoubleTap = { onDoubleTap() }) }
+            .clickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 12.dp)
             .alpha(0.85f)
     ) {

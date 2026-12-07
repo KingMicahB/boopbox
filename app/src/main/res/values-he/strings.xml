@@ -755,7 +755,6 @@
     <string name="pending_hold_card">הצמידו כרטיס לטלפון</string>
     <string name="pending_save_for_later">שמירה לאחר כך</string>
     <string name="pending_will_get">הכרטיס יקבל את השירים האלה והם יתחילו להתנגן</string>
-    <string name="pending_double_tap">הקשה כפולה</string>
     <string name="pending_replace_title">הכרטיס הזה כבר מנגן את \"%1$s\"</string>
     <string name="pending_replace_body">לשים עליו את \"%1$s\" במקום?</string>
     <string name="pending_replace">החלפה</string>

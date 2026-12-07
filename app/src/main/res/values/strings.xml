@@ -725,7 +725,6 @@
     <string name="pending_hold_card">Hold a card to the phone</string>
     <string name="pending_save_for_later">Save for later</string>
     <string name="pending_will_get">It will get these songs and start playing</string>
-    <string name="pending_double_tap">double-tap</string>
     <string name="pending_replace_title">This card already plays \"%1$s\"</string>
     <string name="pending_replace_body">Put \"%1$s\" on it instead?</string>
     <string name="pending_replace">Replace</string>
