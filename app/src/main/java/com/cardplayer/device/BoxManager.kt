@@ -64,6 +64,12 @@ data class BoxState(
     val waiting: Boolean = false
 )
 
+/**
+ * When the box saves its battery (power.h): after [napAfterMin] minutes with nothing playing it sleeps, looking
+ * for a card twice a second; after [offAfterMin] it sleeps deeper, looking only every couple of seconds. 0 = never.
+ */
+data class BoxPower(val napAfterMin: Int, val offAfterMin: Int)
+
 /** A card on its way to the box. */
 data class BoxSending(val cardName: String, val progress: Float)
 
@@ -133,6 +139,23 @@ class BoxManager(private val app: BoopBoxApp) {
     private val _networks = MutableStateFlow<List<String>>(emptyList())
     /** The Wi-Fi networks the box knows, by name (as it last said). */
     val networks: StateFlow<List<String>> = _networks.asStateFlow()
+
+    private val _power = MutableStateFlow<BoxPower?>(null)
+    /** When the box goes to sleep, as it last said (null = it has not said yet). */
+    val power: StateFlow<BoxPower?> = _power.asStateFlow()
+
+    /** Sets when the box goes to sleep and to its deeper sleep, in minutes with nothing playing (0 = never). The box keeps it. */
+    fun setPower(napAfterMin: Int, offAfterMin: Int) {
+        scope.launch {
+            val sent = say(buildJsonObject {
+                put("c", "set")
+                put("napAfter", napAfterMin)
+                put("deepAfter", offAfterMin)
+            }) && say(buildJsonObject { put("c", "get") })
+            if (sent) _power.value = BoxPower(napAfterMin, offAfterMin)
+            else _notices.tryEmit(app.getString(R.string.msg_box_failed, app.getString(R.string.msg_box_not_found)) to true)
+        }
+    }
 
     private val _wifiAsk = MutableStateFlow<BoxWifiAsk?>(null)
     /** Set when the grown-up should be asked for a Wi-Fi password (see [BoxWifiAsk]). */
@@ -248,6 +271,9 @@ class BoxManager(private val app: BoopBoxApp) {
                 val box = store.box.value
                 val name = event.str("name")
                 if (box != null && name != null && name != box.label) store.save(box.copy(label = name))
+                val nap = event.int("napAfter")
+                val off = event.int("deepAfter")
+                if (nap != null && off != null) _power.value = BoxPower(nap, off)
                 event["nets"]?.let { nets -> _networks.value = try { nets.jsonArray.map { it.jsonPrimitive.content } } catch (_: Exception) { emptyList() } }
             }
             "nets" -> if (_scan.value is BoxScan.Looking) {

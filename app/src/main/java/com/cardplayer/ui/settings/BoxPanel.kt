@@ -8,8 +8,29 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.cardplayer.data.Card
+import com.cardplayer.ui.CardSticker
+import com.cardplayer.ui.PauseIcon
+import com.cardplayer.ui.SkipIcon
+import com.cardplayer.ui.StopIcon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,6 +70,9 @@ internal fun BoxPanel(viewModel: MainViewModel) {
     val sending by box.sending.collectAsStateWithLifecycle()
     val pairing by box.pairing.collectAsStateWithLifecycle()
     val cards by viewModel.cardRepo.cards.collectAsStateWithLifecycle()
+    val appSettings by viewModel.settings.collectAsStateWithLifecycle()
+    val previousLabel = stringResource(R.string.box_prev)
+    val nextLabel = stringResource(R.string.box_next)
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(BoxLink.hasPermission(context)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -200,10 +224,21 @@ internal fun BoxPanel(viewModel: MainViewModel) {
                         card == null -> stringResource(R.string.box_card_other)
                         else -> null
                     }
+                    // Each with its face, as in the card list; a tap opens the card.
                     SettingRow(
                         title = card?.displayName(context) ?: there.name.ifBlank { there.uid },
                         note = listOfNotNull(megabytes(there.kb), what).joinToString(" · "),
-                        control = { TextButton(onClick = { removing = there }, enabled = !going) { Text(stringResource(R.string.box_card_remove)) } }
+                        leading = { if (card != null) CardFace(card, appSettings.pixelArt) else Spacer(Modifier.width(34.dp)) },
+                        onClick = card?.let { c -> { viewModel.openEditor(c.uid) } },
+                        control = {
+                            IconButton(onClick = { removing = there }, enabled = !going) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.box_card_remove),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (going) 0.3f else 1f)
+                                )
+                            }
+                        }
                     )
                 }
             }
@@ -226,54 +261,87 @@ internal fun BoxPanel(viewModel: MainViewModel) {
 
         val now = state
         if ((connected || sending != null) && now != null) {
+            // Laid out like the little player at the foot of the settings: the card's face, its name, and the
+            // player's own glyphs. A tap on the row opens the remote.
             SettingsGroup(stringResource(R.string.box_now_title)) {
-                SettingRow(title = nowPlaying(now, cards.firstOrNull { it.uid == now.playingUid }?.displayName(context)))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(onClick = { box.previous() }, enabled = now.loaded) { Text(stringResource(R.string.box_prev)) }
-                    Button(onClick = { box.playPause() }, enabled = now.loaded) {
-                        Text(stringResource(if (now.paused) R.string.box_play else R.string.box_pause))
-                    }
-                    OutlinedButton(onClick = { box.next() }, enabled = now.loaded) { Text(stringResource(R.string.box_next)) }
-                }
-            }
-            SettingsGroup(stringResource(R.string.box_volume)) {
-                // The slider follows the finger; the box hears about it when the finger lifts.
-                var dragged by remember(now.volume) { mutableStateOf(now.volume.toFloat()) }
-                androidx.compose.material3.Slider(
-                    value = dragged.coerceIn(0f, now.volumeLimit.toFloat()),
-                    onValueChange = { dragged = it },
-                    onValueChangeFinished = { box.setVolume(dragged.roundToInt()) },
-                    valueRange = 0f..now.volumeLimit.coerceAtLeast(1).toFloat(),
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                Text(
-                    stringResource(if (now.bedtime) R.string.box_volume_bedtime else R.string.box_volume_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)
-                )
-            }
-            SettingsGroup(stringResource(R.string.box_sleep)) {
+                val playing = cards.firstOrNull { it.uid.equals(now.playingUid, ignoreCase = true) }
+                val tint = MaterialTheme.colorScheme.primary.copy(alpha = if (now.loaded) 1f else 0.3f)
                 SettingRow(
-                    title = if (now.sleepSec > 0) stringResource(R.string.box_sleep_left, (now.sleepSec + 59) / 60) else stringResource(R.string.box_sleep_off)
-                )
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    for (minutes in listOf(0, 15, 30, 60)) {
-                        OutlinedButton(onClick = { box.sleepIn(minutes) }) {
-                            Text(if (minutes == 0) stringResource(R.string.settings_off) else stringResource(R.string.box_sleep_minutes, minutes))
+                    title = if (now.loaded) playing?.displayName(context) ?: stringResource(R.string.box_unknown_card) else stringResource(R.string.box_now_nothing),
+                    note = if (!now.loaded) null else listOf(
+                        stringResource(if (now.paused) R.string.settings_mini_paused else R.string.settings_mini_playing),
+                        "${now.index + 1} / ${now.count}"
+                    ).joinToString(" · "),
+                    leading = if (now.loaded && playing != null) {
+                        { CardFace(playing, appSettings.pixelArt) }
+                    } else null,
+                    onClick = { viewModel.openBoxRemote() },
+                    below = {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { box.previous() }, enabled = now.loaded) {
+                                SkipIcon(next = false, color = tint, modifier = Modifier.size(22.dp).semantics { contentDescription = previousLabel })
+                            }
+                            IconButton(onClick = { box.playPause() }, enabled = now.loaded) {
+                                if (now.loaded && !now.paused) PauseIcon(modifier = Modifier.size(width = 16.dp, height = 18.dp), color = tint)
+                                else Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.settings_play), tint = tint)
+                            }
+                            IconButton(onClick = { box.next() }, enabled = now.loaded) {
+                                SkipIcon(next = true, color = tint, modifier = Modifier.size(22.dp).semantics { contentDescription = nextLabel })
+                            }
+                            IconButton(onClick = { box.stop() }, enabled = now.loaded) { StopIcon(modifier = Modifier.size(16.dp), color = tint) }
                         }
                     }
+                )
+                // The slider follows the finger; the box hears about it when the finger lifts.
+                var dragged by remember(now.volume) { mutableStateOf(now.volume.toFloat()) }
+                SettingRow(
+                    title = stringResource(R.string.box_volume),
+                    note = stringResource(if (now.bedtime) R.string.box_volume_bedtime else R.string.box_volume_note),
+                    below = {
+                        Slider(
+                            value = dragged.coerceIn(0f, now.volumeLimit.toFloat()),
+                            onValueChange = { dragged = it },
+                            onValueChangeFinished = { box.setVolume(dragged.roundToInt()) },
+                            valueRange = 0f..now.volumeLimit.coerceAtLeast(1).toFloat()
+                        )
+                    }
+                )
+                // The same chips as the phone's own sleep timer (Bedtime).
+                SettingRow(
+                    title = if (now.sleepSec > 0) stringResource(R.string.box_sleep_left, (now.sleepSec + 59) / 60) else stringResource(R.string.box_sleep_off),
+                    below = {
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(selected = now.sleepSec == 0, onClick = { box.sleepIn(0) }, label = { Text(stringResource(R.string.settings_off)) })
+                            listOf(15, 30, 45, 60).forEach { mins ->
+                                FilterChip(selected = false, onClick = { box.sleepIn(mins) }, label = { Text(stringResource(R.string.settings_minutes_short, mins)) })
+                            }
+                        }
+                    }
+                )
+            }
+        }
+
+        // When the box sleeps to save its battery. The box keeps these, so it has to be there to change them.
+        val power by box.power.collectAsStateWithLifecycle()
+        power?.let { p ->
+            SettingsGroup(stringResource(R.string.box_power_title), info = stringResource(R.string.box_power_info)) {
+                @Composable
+                fun minutes(choices: List<Int>, now: Int) = (choices + now).distinct().sortedBy { if (it == 0) Int.MAX_VALUE else it }
+                    .map { it to if (it == 0) stringResource(R.string.box_power_never) else stringResource(R.string.settings_minutes_short, it) }
+                SettingRow(
+                    title = stringResource(R.string.box_power_nap),
+                    note = if (connected) null else stringResource(R.string.box_name_away),
+                    enabled = connected
+                ) {
+                    if (connected) ValueMenu(minutes(listOf(1, 2, 5, 10, 30, 0), p.napAfterMin), p.napAfterMin) { box.setPower(it, p.offAfterMin) }
+                    else Text(if (p.napAfterMin == 0) stringResource(R.string.box_power_never) else stringResource(R.string.settings_minutes_short, p.napAfterMin))
+                }
+                SettingRow(
+                    title = stringResource(R.string.box_power_off),
+                    enabled = connected
+                ) {
+                    if (connected) ValueMenu(minutes(listOf(5, 10, 15, 30, 60, 0), p.offAfterMin), p.offAfterMin) { box.setPower(p.napAfterMin, it) }
+                    else Text(if (p.offAfterMin == 0) stringResource(R.string.box_power_never) else stringResource(R.string.settings_minutes_short, p.offAfterMin))
                 }
             }
         }
@@ -354,6 +422,20 @@ private fun HeadphonesGroup(headphones: BoxHeadphones) {
         }
         if (looked && !now.looking && found.isEmpty() && !now.connected) SettingRow(title = stringResource(R.string.box_hp_found_none))
     }
+}
+
+/** A card as it looks in the hand, small, at the start of a row: its sticker, or its picture on a card of its own colour. */
+@Composable
+private fun CardFace(card: Card, pixel: Boolean) {
+    CardSticker(
+        sticker = card.stickerIfThere(),
+        artwork = card.artworkUrl,
+        seed = card.uid,
+        color = card.color,
+        modifier = Modifier.height(54.dp),
+        cornerRadius = 6.dp,
+        pixel = pixel
+    )
 }
 
 /** A size in KB, as "48 MB" (or "1.2 GB"). */

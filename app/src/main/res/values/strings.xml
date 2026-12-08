@@ -652,6 +652,11 @@
     <string name="box_paired">Paired with %1$s</string>
     <string name="box_status_connected">Connected</string>
     <string name="box_remote">Remote</string>
+    <string name="box_power_title">Saving the battery</string>
+    <string name="box_power_info">With nothing playing, the box goes to sleep: Bluetooth and sound are off, and it looks for a card twice a second. Later it sleeps deeper and looks only every two seconds, so a card takes a moment longer to start. A card or a knob wakes it from either. While it sleeps the phone cannot reach it.</string>
+    <string name="box_power_nap">Sleeps after</string>
+    <string name="box_power_off">Deeper sleep after</string>
+    <string name="box_power_never">Never</string>
     <string name="box_cards_title">On the box</string>
     <string name="box_cards_count">%1$d card(s)</string>
     <string name="box_cards_free">%1$s free</string>

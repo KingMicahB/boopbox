@@ -675,6 +675,11 @@
     <string name="box_paired">צומד ל-%1$s</string>
     <string name="box_status_connected">מחוברת</string>
     <string name="box_remote">שלט</string>
+    <string name="box_power_title">חיסכון בסוללה</string>
+    <string name="box_power_info">כששום דבר לא מתנגן, הקופסה נרדמת: הבלוטות\' והצליל כבויים, והיא מחפשת כרטיס פעמיים בשנייה. אחר כך היא ישנה עמוק יותר ומחפשת רק כל שתי שניות, כך שכרטיס מתחיל רגע מאוחר יותר. כרטיס או כפתור מעירים אותה משני המצבים. כשהיא ישנה הטלפון לא מגיע אליה.</string>
+    <string name="box_power_nap">נרדמת אחרי</string>
+    <string name="box_power_off">שינה עמוקה אחרי</string>
+    <string name="box_power_never">אף פעם</string>
     <string name="box_cards_title">בקופסה</string>
     <string name="box_cards_count">%1$d כרטיסים</string>
     <string name="box_cards_free">%1$s פנויים</string>

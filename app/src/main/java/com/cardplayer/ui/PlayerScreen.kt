@@ -42,7 +42,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.IconButton
 import com.cardplayer.device.BoxSend
@@ -607,6 +608,7 @@ fun PlayerScreen(viewModel: MainViewModel, remote: Boolean = false) {
 
         // The remote: whose screen this is (and whether the box is there), the card shelf, and the way out.
         if (remote) {
+            val shelfLabel = stringResource(R.string.box_remote_shelf)
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -641,13 +643,14 @@ fun PlayerScreen(viewModel: MainViewModel, remote: Boolean = false) {
                     .safeTopPadding()
                     .padding(12.dp)
             ) {
+                // (Sized and faded like the card shelf's own close button, which sits in the same corner.)
                 if (pickable.isNotEmpty()) {
-                    IconButton(onClick = { picking = true }, modifier = Modifier.size(52.dp)) {
-                        Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.box_remote_shelf), tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+                    IconButton(onClick = { picking = true }, modifier = Modifier.size(60.dp)) {
+                        Text("🗂️", fontSize = 26.sp, modifier = Modifier.alpha(0.8f).semantics { contentDescription = shelfLabel })
                     }
                 }
-                IconButton(onClick = { viewModel.back() }, modifier = Modifier.size(52.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+                IconButton(onClick = { viewModel.back() }, modifier = Modifier.size(60.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f), modifier = Modifier.size(30.dp))
                 }
             }
         }
@@ -1538,6 +1541,12 @@ private fun ZoneGlyph(icon: ZoneIcon, caption: String?, active: Boolean, compact
             Text(text = caption, fontSize = if (compact) 24.sp else 34.sp, fontWeight = FontWeight.ExtraBold, color = tint)
         }
     }
+}
+
+/** The player's own skip glyph, for the other places that steer what is playing (the speaker box's panel). */
+@Composable
+internal fun SkipIcon(next: Boolean, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) { drawZoneIcon(if (next) ZoneIcon.NEXT else ZoneIcon.PREVIOUS, color) }
 }
 
 /** Own vector glyphs: font emoji (🔊 ⏭) look different on every phone and go monochrome on some. */
