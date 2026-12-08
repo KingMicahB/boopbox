@@ -78,16 +78,20 @@ While the live view (`device/tools/monitor.ps1`) is open it holds the serial por
 
 `power.h` says it in full. In short: after a minute with nothing playing the box naps (radios,
 sound chip and amplifier off, the processor asleep between looks at the reader twice a second);
-a card wakes it and plays at once. After five minutes it is off: the reader is powered down
-too, and only a knob wakes it, with a fresh start.
+a card wakes it and plays at once. After five minutes it is off, which as set up is the same
+nap with a look only every two seconds: a card still wakes it, within two seconds, and so does
+a knob.
 
-* **Off is a light sleep unless told otherwise**, so that either knob wakes the box. The chip's
+* **Off is a slower nap** (`offlook <ms>` on the serial port, `"offLook"` from the phone;
+  500-10000). The reader is powered the whole time anyway and draws far more than the sleeping
+  chip, so the rare looks cost next to nothing more. `offlook 0` makes off really off: no
+  looks, only a knob wakes the box, with a fresh start. The next two points are about that.
+* **Really off is a light sleep unless told otherwise**, so that either knob wakes the box. The chip's
   deepest sleep can only watch one of the four knob pins (IO36, knob 2); `off deep` on the
   serial port (`"offDeep":1` from the phone) chooses that instead. The chip itself draws about
   1 mA more in the light sleep; what the whole board draws either way has not been measured.
-* **A card cannot wake a box that is off.** The reader only notices a card by switching its
-  field on and asking. To have cards wake the box for longer, set the off time to 0 and make
-  the nap's looks rarer (`naplook 2000`: less current, and a card takes up to two seconds to start).
+* **A card cannot wake a box that is really off.** The reader only notices a card by switching
+  its field on and asking, so a card can only wake a box that keeps looking.
 * **A card that continues keeps its place on the SD card** (`/cards/<UID>/place`), so it survives
   the box being off and other cards in between.
 * The phone cannot reach a napping box (Bluetooth is off). Every command from the phone counts

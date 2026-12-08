@@ -13,6 +13,7 @@ struct Settings {
   uint16_t deepAfterMin = 5;  // and after this long: off, only a knob wakes it (0 = never)
   bool offDeep = false;       // off = the chip's deepest sleep: least current, but only knob 2 wakes it
   uint16_t napLookMs = 500;   // in low power the reader is looked at this often
+  uint16_t offLookMs = 2000;  // "off" is a slower nap: a look this often, so a card still wakes the box (0 = really off)
   bool readerSleeps = false;  // off: the reader is sent to its own power-down too (reader.h says why that is a choice)
   // The box's secret. A phone gets it when it is tapped on the reader, and proves it knows it
   // every time it connects over Bluetooth. The hotspot's password is made from it too.
@@ -99,6 +100,7 @@ void settingsLoad() {
   }
   settings.offDeep = prefs.getBool("offDeep", settings.offDeep);
   settings.napLookMs = prefs.getUShort("napLook", settings.napLookMs);
+  settings.offLookMs = prefs.getUShort("offLook", settings.offLookMs);
   settings.readerSleeps = prefs.getBool("rdSleeps", settings.readerSleeps);
   settings.paired = prefs.getBool("paired", false);
   if (prefs.isKey("name")) prefs.getString("name", settings.name, sizeof settings.name);
@@ -118,6 +120,7 @@ void settingsSave() {
   prefs.putUShort("deepAfter", settings.deepAfterMin);
   prefs.putBool("offDeep", settings.offDeep);
   prefs.putUShort("napLook", settings.napLookMs);
+  prefs.putUShort("offLook", settings.offLookMs);
   prefs.putBool("rdSleeps", settings.readerSleeps);
   prefs.putBool("paired", settings.paired);
   prefs.putString("name", settings.name);

@@ -39,6 +39,7 @@
 //   nap <minutes> | deep <minutes>   when to nap / switch off (0 = never); "nap now", "deep now"
 //   off light | off deep   how the box is off: light = either knob wakes it, deep = least current, only knob 2 wakes it
 //   naplook <ms>           how often a napping box looks at the reader (100-5000; longer = less current, a card starts later)
+//   offlook <ms>           "off" is a nap with a look this often, so a card still wakes the box (500-10000; 0 = really off, only a knob wakes it)
 //   cards                  the cards on the SD card, with their rules (cards.h)
 //   rule <UID> [stop|pause|keep] [continue|restart]   a card's rules (lift.h), e.g. rule 04A1B2C3 keep restart
 //   say <json>             a command as the phone would send it over Bluetooth (link.h)
@@ -201,9 +202,11 @@ void command(String line) {
     if (wifiHome) Serial.printf("wifi: on the home network \"%s\" as %s (Bluetooth is off meanwhile)\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
     else if (hotspot) Serial.printf("hotspot:\"%s\" open (Bluetooth is off meanwhile), %d phone(s) on it\n", apName.c_str(), WiFi.softAPgetStationNum());
     else Serial.println("hotspot: closed");
+    String offHow = settings.offLookMs ? "a nap with a look every " + String(settings.offLookMs) + " ms: a card or a knob wakes it"
+                                       : String(settings.offDeep ? "deep: knob 2 wakes it" : "light: either knob wakes it");
     Serial.printf("power: %s, idle %u s, naps after %u min (a look every %u ms), off after %u min (%s); slept %u times between looks (%u refused)\n",
-                  napping ? "napping" : "awake", (unsigned)((millis() - lastActiveMs) / 1000), settings.napAfterMin, settings.napLookMs,
-                  settings.deepAfterMin, settings.offDeep ? "deep: knob 2 wakes it" : "light: either knob wakes it", (unsigned)napSleeps,
+                  slowNap ? "off (napping slowly)" : napping ? "napping" : "awake", (unsigned)((millis() - lastActiveMs) / 1000), settings.napAfterMin, settings.napLookMs,
+                  settings.deepAfterMin, offHow.c_str(), (unsigned)napSleeps,
                   (unsigned)napSleepRefused);
     printHeap("now");
     Serial.printf("memory: least ever free %u; unused stack: player %u, reader %u, knobs %u, main %u\n",
@@ -291,6 +294,12 @@ void command(String line) {
     settings.napLookMs = constrain(line.substring(8).toInt(), 100, 5000);
     settingsSave();
     Serial.printf("power: a napping box looks at the reader every %u ms\n", settings.napLookMs);
+  } else if (line.startsWith("offlook ")) {
+    long ms = line.substring(8).toInt();
+    settings.offLookMs = ms <= 0 ? 0 : constrain(ms, 500, 10000);
+    settingsSave();
+    if (settings.offLookMs) Serial.printf("power: off is a nap with a look at the reader every %u ms (a card or a knob wakes the box)\n", settings.offLookMs);
+    else Serial.println("power: off is really off (only a knob wakes the box)");
   } else if (line == "cards") {
     String answer;
     linkHttpAnswer = &answer;
@@ -403,7 +412,7 @@ void command(String line) {
     listFolder(path);
   } else if (line.length()) {
     Serial.println("commands: status | ls [folder] | cp <file> <new file> | rm <path> | card <UID> | card off | play <file> | stop | pause | resume | "
-                   "next | prev | vol <0-33> | hotspot on|off | secret | unpair | nap <min>|now | deep <min>|now | off light|deep | naplook <ms> | cards | rule <UID> [stop|pause|keep] [continue|restart] | say <json> | quiet | field pulse|steady | look <ms> | pace <ms> | rfpower <1-63> | reader off|on | bt off|on | amp off|on | steady on|off|auto | outputs hold|auto");
+                   "next | prev | vol <0-33> | hotspot on|off | secret | unpair | nap <min>|now | deep <min>|now | off light|deep | naplook <ms> | offlook <ms> | cards | rule <UID> [stop|pause|keep] [continue|restart] | say <json> | quiet | field pulse|steady | look <ms> | pace <ms> | rfpower <1-63> | reader off|on | bt off|on | amp off|on | steady on|off|auto | outputs hold|auto");
   }
 }
 

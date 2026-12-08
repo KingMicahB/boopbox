@@ -15,7 +15,7 @@
 //   {"c":"time","epoch":1795651200,"tz":120}          the time, and minutes east of UTC
 //   {"c":"get"}                                         -> {"e":"settings",...,"name":"Kids' room"}
 //   {"c":"set","maxVol":24,"bedOn":1,"bedStart":1140,"bedEnd":420,"bedVol":14,"bedSleep":30,
-//             "napAfter":1,"deepAfter":5,"offDeep":0,"napLook":500,"name":"Kids' room"}   any of these
+//             "napAfter":1,"deepAfter":5,"offDeep":0,"napLook":500,"offLook":2000,"name":"Kids' room"}   any of these
 //                                                       ("name":"" = no name; the power ones: power.h)
 //   {"c":"state"}                                       -> {"e":"state",...}
 //   {"c":"play"} {"c":"pause"} {"c":"next"} {"c":"prev"} {"c":"stop"}
@@ -173,7 +173,7 @@ String settingsJsonRest() {
   return String("{\"e\":\"settings\",\"maxVol\":") + settings.maxVolume + ",\"bedOn\":" + (settings.bedOn ? 1 : 0) +
          ",\"bedStart\":" + settings.bedStart + ",\"bedEnd\":" + settings.bedEnd + ",\"bedVol\":" + settings.bedVolume +
          ",\"bedSleep\":" + settings.bedSleepMin + ",\"napAfter\":" + settings.napAfterMin + ",\"deepAfter\":" +
-         settings.deepAfterMin + ",\"offDeep\":" + (settings.offDeep ? 1 : 0) + ",\"napLook\":" + settings.napLookMs + ",\"name\":\"" + jsonEscape(settings.name) + "\",\"clock\":" + (clockKnown ? minutesNow() : -1) + ",\"sdFreeMB\":" + String(sdFreeMb) + "}";
+         settings.deepAfterMin + ",\"offDeep\":" + (settings.offDeep ? 1 : 0) + ",\"napLook\":" + settings.napLookMs + ",\"offLook\":" + settings.offLookMs +",\"name\":\"" + jsonEscape(settings.name) + "\",\"clock\":" + (clockKnown ? minutesNow() : -1) + ",\"sdFreeMB\":" + String(sdFreeMb) + "}";
 }
 
 // ---------------------------------------------------------------- what the phone says
@@ -248,6 +248,8 @@ void linkHandle(const String &m) {
     settings.deepAfterMin = constrain(jsonNum(m, "deepAfter", settings.deepAfterMin), 0, 6000);
     settings.offDeep = jsonNum(m, "offDeep", settings.offDeep) != 0;
     settings.napLookMs = constrain(jsonNum(m, "napLook", settings.napLookMs), 100, 5000);
+    long offLook = jsonNum(m, "offLook", settings.offLookMs);
+    settings.offLookMs = offLook <= 0 ? 0 : constrain(offLook, 500, 10000);
     if (jsonHas(m, "name")) {
       settingsSetName(jsonStr(m, "name"));
       Serial.printf("name: \"%s\"\n", settings.name);

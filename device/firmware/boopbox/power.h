@@ -7,9 +7,14 @@
 //            card reader (every settings.napLookMs, twice a second). Putting a card on, turning a
 //            knob or typing on the serial port wakes it, and a card starts playing at once; what
 //            was paused is still there. The phone can't reach a napping box.
-//   Off      after settings.deepAfterMin minutes (5): the reader is powered down too, so cards
-//            are not noticed any more. Only a knob wakes it, and waking is a fresh start (a card
-//            that continues has its place on the SD card, lift.h). Two ways of being off:
+//   Off      after settings.deepAfterMin minutes (5). As the box is set up, "off" is the same
+//            nap with rarer looks (every settings.offLookMs, 2 seconds; "offlook <ms>" on the
+//            serial port, "offLook" from the phone): a card still wakes the box, within that
+//            time, and so does a knob. The reader stays powered whatever the chip does and draws
+//            far more than the sleeping chip, so the rare looks cost next to nothing more.
+//            With offLookMs 0 the box is really off: cards are not noticed any more, only a
+//            knob wakes it, and waking is a fresh start (a card that continues has its place on
+//            the SD card, lift.h). Two ways of being really off:
 //              - light sleep (the usual one): the chip keeps its memory and its pins, and a turn
 //                of either knob wakes it. The chip itself draws about 1 mA so.
 //              - deep sleep (settings.offDeep, "off deep" on the serial port, "offDeep":1 from
@@ -19,12 +24,11 @@
 //            Either way the rest of the board (regulator, sound chip, reader and SD card in
 //            their own sleep) goes on drawing what it draws: measure at the battery.
 //
-// Why cards can't wake a box that is off: the reader (PN532) has no way of noticing a card
-// without switching its radio field on and asking, which is what the nap does twice a second.
-// For a longer battery life with cards still waking the box, lengthen the time between looks
-// ("naplook <ms>", "napLook" from the phone: a card then takes up to that long to start) and
-// set the off time to 0 (never).
+// Why the looks: the reader (PN532) has no way of noticing a card without switching its radio
+// field on and asking, so a card can only wake the box if the box keeps asking.
 #pragma once
+
+bool slowNap = false;  // "off" as a nap with rarer looks (settings.offLookMs)
 
 RTC_NOINIT_ATTR uint32_t wokenByKnob;  // survives the restart that follows waking from "off"
 const uint32_t WOKEN_BY_KNOB = 0xB00BB0C5;
@@ -63,6 +67,7 @@ void enterNap() {
 
 void exitNap() {
   napping = false;
+  slowNap = false;
   wakeWanted = false;
   napWakeSound();
   linkBegin();
@@ -83,7 +88,7 @@ void napBetweenLooks() {
       gpio_wakeup_enable(pin, digitalRead(pin) ? GPIO_INTR_LOW_LEVEL : GPIO_INTR_HIGH_LEVEL);
     }
   esp_sleep_enable_gpio_wakeup();
-  uint32_t lookMs = constrain(settings.napLookMs, 100, 5000);
+  uint32_t lookMs = slowNap && settings.offLookMs ? constrain(settings.offLookMs, 500, 10000) : constrain(settings.napLookMs, 100, 5000);
   esp_sleep_enable_timer_wakeup((uint64_t)lookMs * 1000);
   uart_set_wakeup_threshold(UART_NUM_0, 3);
   esp_sleep_enable_uart_wakeup(UART_NUM_0);
@@ -155,7 +160,14 @@ void servicePower() {
   if (busy) lastActiveMs = millis();
   uint32_t idleMs = millis() - lastActiveMs;
   if (!napping && settings.napAfterMin && idleMs > settings.napAfterMin * 60000UL) enterNap();
-  if (settings.deepAfterMin && idleMs > settings.deepAfterMin * 60000UL) enterDeepSleep();
+  if (settings.deepAfterMin && idleMs > settings.deepAfterMin * 60000UL) {
+    if (!settings.offLookMs) enterDeepSleep();
+    else if (!slowNap) {
+      if (!napping) enterNap();
+      slowNap = true;
+      Serial.printf("power: off, as a nap with a look every %u ms (a card or a knob wakes the box)\n", settings.offLookMs);
+    }
+  }
 }
 
 const char *wakeReason() {
