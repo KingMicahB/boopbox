@@ -40,6 +40,7 @@ bool hotspotJoined = false;               // a phone has been on it since it ope
 enum : uint8_t { HOME_NO, HOME_JOINING, HOME_CALLING };
 uint8_t homeStep = HOME_NO;
 uint32_t homeStepMs = 0;
+bool homeFall = false;  // if the home network does not work: straight to the hotspot, not back to Bluetooth first
 uint8_t homeCalls = 0;
 int joinNet = 0;                         // which of the known networks is being joined
 volatile int joinRefusals = 0;           // how often it has turned the box away this time
@@ -143,11 +144,13 @@ uint8_t bestBssid[6];
 int bestChannel = 0;
 int bestRssi = -1000;
 
-String wifiLookAround(int &bestKnown) {
+// `quick`: a shorter listen on each channel (a second and a half in all instead of up to four):
+// a card is waiting to be fetched, and a network that is missed only means the hotspot.
+String wifiLookAround(int &bestKnown, bool quick = false) {
   bestKnown = -1;
   bestRssi = -1000;
   String seen = "[";
-  int n = WiFi.scanNetworks();
+  int n = WiFi.scanNetworks(false, false, false, quick ? 120 : 300);
   int listed = 0;
   for (int i = 0; i < n; i++) {
     String ssid = WiFi.SSID(i);
@@ -175,6 +178,21 @@ void homeFailed(const char *why, const String &seen) {
   Serial.printf("wifi: the home network did not work (%s)\n", why);
   wifiReport = String("{\"e\":\"wififail\",\"why\":\"") + why + "\",\"seen\":" + (seen.length() ? seen : String("[]")) + "}";
   if (incoming.active) playerIncomingDone(incoming.uid);
+  if (homeFall) {
+    // The phone is waiting to send a card: the hotspot at once. (Going back to Bluetooth to say
+    // so and then opening the hotspot took half a minute.) The reason is said when Bluetooth is back.
+    homeFall = false;
+    radioChanging = true;
+    if (serverStarted && hotspot) server.stop();
+    WiFi.disconnect(true, false);
+    hotspot = false;
+    wifiHome = false;
+    homeStep = HOME_NO;
+    radioChanging = false;
+    Serial.println("wifi: the hotspot instead");
+    hotspotOpen();
+    return;
+  }
   wifiOff();
 }
 
@@ -215,7 +233,7 @@ void homeBegin() {
   radioChanging = false;
   // A look around first (two seconds): which known network is here, and its strongest transmitter.
   int net = -1;
-  String seen = wifiLookAround(net);
+  String seen = wifiLookAround(net, true);
   if (net < 0 || bestRssi < HOME_WEAKEST_DBM) {
     homeStep = HOME_JOINING;  // (so that wifiOff knows which kind of Wi-Fi to take down)
     homeFailed(net < 0 ? "none" : "weak", seen);  // (too faint to be worth the wait: the hotspot is quicker)

@@ -9,8 +9,10 @@ import com.cardplayer.data.Card
 import com.cardplayer.data.SourceType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -157,6 +159,12 @@ class BoxManager(private val app: BoopBoxApp) {
         }
     }
 
+    // The home Wi-Fi, as the phone has found it this run (by Android's handle for the network the phone is on):
+    // where it was last tried, where it worked, and where the box knew no network at all.
+    private var homeTriedOn: Long? = null
+    private var homeWorkedOn: Long? = null
+    private var homeNoUseOn: Long? = null
+
     private val _wifiAsk = MutableStateFlow<BoxWifiAsk?>(null)
     /** Set when the grown-up should be asked for a Wi-Fi password (see [BoxWifiAsk]). */
     val wifiAsk: StateFlow<BoxWifiAsk?> = _wifiAsk.asStateFlow()
@@ -284,6 +292,9 @@ class BoxManager(private val app: BoopBoxApp) {
                 val seen = try { event["seen"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty() } catch (_: Exception) { emptyList() }
                 val reason = event.str("why").orEmpty()
                 BoxLog.note(TAG, "the box could not use the home Wi-Fi: $reason; it hears $seen")
+                // No network the box knows where the phone is now: next time straight to the hotspot, as long
+                // as the phone stays on this Wi-Fi.
+                if (reason == "none") homeNoUseOn = homeTriedOn
                 // ("phone": the network keeps its devices apart; "join": it would not let the box in just now. A password would not help.)
                 if (reason == "none" || reason == "password") {
                     _wifiAsk.value = BoxWifiAsk(reason, seen)
@@ -493,30 +504,76 @@ class BoxManager(private val app: BoopBoxApp) {
             var client: BoxClient? = null
             val home = wifi.home()
             var hotspotAsked = false
-            if (home != null && _networks.value.isNotEmpty()) {
+            var joined: android.net.Network? = null  // already on the box's hotspot (the home Wi-Fi fell through to it)
+            val homeHandle = home?.first?.networkHandle
+            if (home != null && _networks.value.isNotEmpty() && homeHandle == homeNoUseOn) {
+                mark("the box knows no network here (found out last time): straight to its hotspot")
+            } else if (home != null && _networks.value.isNotEmpty()) {
                 val s = withContext(Dispatchers.IO) { BoxMediaServer(home.second, files, key) }
                 server = s
+                homeTriedOn = homeHandle
                 val answer = link.request(buildJsonObject {
                     put("c", "wifi")
                     put("on", 1)
                     put("home", 1)
+                    put("fall", 1)  // if the home Wi-Fi does not work: the hotspot at once, no coming back to say so
                     put("phone", home.second.hostAddress)
                     put("port", s.port)
                     put("key", key)
                 })
                 if (answer.int("home") == 1) {
-                    val boxAddress = withTimeoutOrNull(HOME_WAIT_MS) { s.here.await() }
+                    val falls = answer.int("fall") == 1
+                    withTimeoutOrNull(3000) { while (link.signedIn.value) delay(50) }
+                    // Three things can happen now, and the phone goes with the first: the box calls on the home
+                    // Wi-Fi; the box's hotspot comes up instead (the phone starts looking for it after a moment:
+                    // later where the home Wi-Fi has worked before); or the box is back on Bluetooth (it gave up).
+                    val began = SystemClock.elapsedRealtime()
+                    val lookAfter = if (homeHandle == homeWorkedOn) HOME_KNOWN_WAIT_MS else HOME_FIRST_WAIT_MS
+                    var joining: Deferred<android.net.Network?>? = null
+                    var boxAddress: InetAddress? = null
+                    var back = false
+                    while (true) {
+                        val waited = SystemClock.elapsedRealtime() - began
+                        val j = joining
+                        if (s.here.isCompleted) {
+                            boxAddress = s.here.await()
+                            break
+                        }
+                        if (j != null && j.isCompleted) {
+                            joined = j.await()
+                            break
+                        }
+                        if (link.signedIn.value) {
+                            back = true
+                            break
+                        }
+                        if (waited > HOME_WAIT_MS + (if (falls) 30_000 else 0)) break
+                        if (falls && j == null && waited >= lookAfter) {
+                            mark("no call from the box yet: looking for its hotspot as well")
+                            joining = scope.async { wifi.join(box) }
+                        }
+                        delay(100)
+                    }
                     if (boxAddress != null) {
+                        joining?.cancel()
+                        if (joining != null) wifi.leave()
+                        homeWorkedOn = homeHandle
                         mark("the box is on the home Wi-Fi at ${boxAddress.hostAddress}")
                         client = BoxClient(home.first.socketFactory, boxAddress, key = key)
                     } else {
-                        // The box goes back to Bluetooth by itself and says why (onEvent, "wififail").
-                        mark("the home Wi-Fi did not work, waiting for the box to come back")
                         s.stop()
                         server = null
-                        link.open(box, now = true)
-                        if (withTimeoutOrNull(30_000) { while (!link.signedIn.value) delay(100) } == null) {
-                            throw IllegalStateException(app.getString(R.string.msg_box_not_found))
+                        if (homeWorkedOn == homeHandle) homeWorkedOn = null
+                        if (joined != null) {
+                            mark("the home Wi-Fi did not work, on the box's hotspot instead")
+                        } else if (back) {
+                            // The box went back to Bluetooth by itself and says why (onEvent, "wififail").
+                            joining?.cancel()
+                            if (joining != null) wifi.leave()
+                            mark("the home Wi-Fi did not work, the box is back on Bluetooth")
+                        } else {
+                            joining?.cancel()
+                            throw IllegalStateException(app.getString(if (falls) R.string.msg_box_no_wifi else R.string.msg_box_not_found))
                         }
                     }
                 } else {
@@ -528,18 +585,20 @@ class BoxManager(private val app: BoopBoxApp) {
 
             // Otherwise the box's own hotspot, which the phone has to move over to.
             if (client == null) {
-                if (!hotspotAsked) {
-                    link.request(buildJsonObject {
-                        put("c", "wifi")
-                        put("on", 1)
-                    })
+                val network = joined ?: run {
+                    if (!hotspotAsked) {
+                        link.request(buildJsonObject {
+                            put("c", "wifi")
+                            put("on", 1)
+                        })
+                    }
+                    // The box drops Bluetooth as its hotspot comes up. Asking Android for the hotspot before it is on the
+                    // air costs dear: Android looks once, finds nothing, and only looks again many seconds later.
+                    withTimeoutOrNull(3000) { while (link.signedIn.value) delay(50) }
+                    delay(HOTSPOT_START_MS)
+                    mark("asking Android for the box's hotspot")
+                    wifi.join(box) ?: throw IllegalStateException(app.getString(R.string.msg_box_no_wifi))
                 }
-                // The box drops Bluetooth as its hotspot comes up. Asking Android for the hotspot before it is on the
-                // air costs dear: Android looks once, finds nothing, and only looks again many seconds later.
-                withTimeoutOrNull(3000) { while (link.signedIn.value) delay(50) }
-                delay(HOTSPOT_START_MS)
-                mark("asking Android for the box's hotspot")
-                val network = wifi.join(box) ?: throw IllegalStateException(app.getString(R.string.msg_box_no_wifi))
                 mark("on the box's hotspot")
                 client = BoxClient(network.socketFactory, InetAddress.getByName(HOTSPOT_ADDRESS))
                 server = wifi.addressOn(network)?.let { withContext(Dispatchers.IO) { BoxMediaServer(it, files, key) } }
@@ -605,6 +664,7 @@ class BoxManager(private val app: BoopBoxApp) {
         } catch (e: BoxClient.Refused) {
             throw IllegalStateException(app.getString(R.string.msg_box_refused, e.message))
         } catch (e: IOException) {
+            BoxLog.trouble(TAG, "send ${card.uid}: lost the box", e)
             throw IllegalStateException(app.getString(R.string.msg_box_lost))
         } finally {
             poll?.cancel()
@@ -802,6 +862,7 @@ class BoxManager(private val app: BoopBoxApp) {
      */
     fun addNetwork(ssid: String, password: String) {
         val box = store.box.value ?: return
+        homeNoUseOn = null  // (the box knows one more network now: worth trying again)
         scope.launch {
             val nonce = ByteArray(16).also { SecureRandom().nextBytes(it) }
             val plain = password.toByteArray()
@@ -894,6 +955,14 @@ class BoxManager(private val app: BoopBoxApp) {
         const val HOTSPOT_ADDRESS = "192.168.4.1"
         /** How long the box gets to join the home Wi-Fi and call the phone (it gives up by itself a little sooner). */
         const val HOME_WAIT_MS = 26_000L
+        /**
+         * From the box dropping Bluetooth to the phone looking for its hotspot as well, in case the home Wi-Fi is
+         * not working out: about when the hotspot is up if the box hears no network it knows (a look around of a
+         * second and a half, then the hotspot). Too early costs dear, see HOTSPOT_START_MS.
+         */
+        const val HOME_FIRST_WAIT_MS = 3_000L
+        /** The same where the home Wi-Fi worked last time: the box gets the time it needs to join it. */
+        const val HOME_KNOWN_WAIT_MS = 9_000L
         /** How long the box gets to look around for networks and be back on Bluetooth. */
         const val SCAN_WAIT_MS = 40_000L
         /** From the box dropping Bluetooth to its hotspot being on the air. */

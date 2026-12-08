@@ -67,12 +67,16 @@ void onAudioEvent(Audio::msg_t m) {
 void playerPause();
 void playerResume();
 bool volumePaused = false;  // paused because the volume was turned down to nothing
+bool quietPlays = false;    // the phone turned the volume to nothing: it plays on, unheard
 
-// Sets the loudness, never above the grown-up's limit (or bedtime's). Turned down to nothing is a
-// pause (the box has no other way to say "stop for now", and a paused box can go to sleep);
-// turning it up again carries on.
-void setVolume(int v) {
+// Sets the loudness, never above the grown-up's limit (or bedtime's). Turned down to nothing on
+// the box's own knob is a pause (the box has no other way to say "stop for now", and a paused box
+// can go to sleep); turning it up again carries on. The phone has a pause button of its own, so
+// when the phone turns it down to nothing (`fromPhone`) the box plays on without a sound, until
+// the volume is changed again.
+void setVolume(int v, bool fromPhone = false) {
   v = constrain(v, 0, volumeLimit());
+  quietPlays = fromPhone && v == 0;
   if (v != settings.volume) {
     settings.volume = v;
     settingsChanged();
@@ -80,7 +84,7 @@ void setVolume(int v) {
   codecVolume(v);
   if (playerLock) {
     xSemaphoreTakeRecursive(playerLock, portMAX_DELAY);
-    if (v == 0 && trackLoaded && !trackPaused) {
+    if (v == 0 && !quietPlays && trackLoaded && !trackPaused) {
       playerPause();
       volumePaused = true;
       Serial.println("play: paused (the volume is at nothing)");
@@ -213,7 +217,7 @@ bool startTrack(int i, uint32_t atSec = 0) {
         liftRuleFor(playingCard);
         if (lift.again == AGAIN_CONTINUE) placeWrite(playingCard, i, atSec);
       }
-      if (settings.volume == 0) {  // nothing would be heard: it waits for the volume to be turned up
+      if (settings.volume == 0 && !quietPlays) {  // nothing would be heard: it waits for the volume to be turned up
         playerPause();
         volumePaused = true;
         Serial.println("play: waiting, the volume is at nothing");
@@ -257,7 +261,7 @@ void playerPause() {
 void playerResume() {
   PlayerGuard g;
   if (!trackLoaded || !trackPaused) return;
-  if (settings.volume == 0) {  // nothing would be heard: it carries on when the volume is turned up
+  if (settings.volume == 0 && !quietPlays) {  // nothing would be heard: it carries on when the volume is turned up
     volumePaused = true;
     return;
   }

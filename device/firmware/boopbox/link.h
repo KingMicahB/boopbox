@@ -29,6 +29,9 @@
 //                                                       If the home network does not work the box comes back to
 //                                                       Bluetooth and says {"e":"wififail","why":"none"|"weak"|"password"|"join"|
 //                                                       "phone","seen":["names it can hear"]} at the next sign-in.
+//                                                       With "fall":1 it does not come back first: it opens its
+//                                                       hotspot at once (the answer says "fall":1 too), and the
+//                                                       "wififail" is said when Bluetooth is next on.
 //   {"c":"netadd","ssid":"Home","nonce":"<16 bytes hex>","pass":"<scrambled, hex>"}   a network the box may join
 //   {"c":"scan"}                                        -> ok; the box goes off Bluetooth for a few seconds to look,
 //                                                       and says {"e":"nets","seen":["names it can hear"]} at the next sign-in
@@ -287,7 +290,7 @@ void linkHandle(const String &m) {
       linkSendState();
     }
   } else if (c == "vol") {
-    setVolume((int)jsonNum(m, "v", settings.volume));
+    setVolume((int)jsonNum(m, "v", settings.volume), true);  // (from the phone: nothing = quiet, not a pause)
     linkReply(m, true, "");
   } else if (c == "seek") {
     playerSeekBy((int)jsonNum(m, "by", 0));
@@ -312,13 +315,14 @@ void linkHandle(const String &m) {
         phoneAt.port = (uint16_t)port;
         strlcpy(phoneAt.key, key.c_str(), sizeof phoneAt.key);
         wifiReport = "";
+        homeFall = jsonNum(m, "fall", 0) != 0;
         homeWantedMs = (millis() + 400) | 1;
       } else {
         hotspotWantedMs = (millis() + 400) | 1;
       }
     }
     if (!on && (hotspot || homeStep != HOME_NO)) hotspotCloseMs = (millis() + 400) | 1;
-    String out = String("{\"e\":\"wifi\",\"on\":") + (on ? 1 : 0) + ",\"home\":" + (home ? 1 : 0) + ",\"nets\":" + netCount + ",\"ssid\":\"" + apName +
+    String out = String("{\"e\":\"wifi\",\"on\":") + (on ? 1 : 0) + ",\"home\":" + (home ? 1 : 0) + ",\"fall\":" + (home && homeFall ? 1 : 0) + ",\"nets\":" + netCount + ",\"ssid\":\"" + apName +
                  "\",\"ip\":\"192.168.4.1\"";
     if (jsonHas(m, "id")) out += ",\"id\":" + String(jsonNum(m, "id", 0));
     linkSend(out + "}");
