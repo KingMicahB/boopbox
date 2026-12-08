@@ -91,7 +91,7 @@ object BoxSplit {
                 measure = { piece.file().length() },
                 open = { piece.file().inputStream() },
                 release = { piece.drop() }
-            )
+            ).also { it.startMs = part.startMs }
         }
     }
 

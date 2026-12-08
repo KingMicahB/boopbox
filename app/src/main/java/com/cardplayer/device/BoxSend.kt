@@ -51,6 +51,13 @@ object BoxSend {
 
         /** Its exact size in bytes (worked out when first asked). */
         val length: Long by lazy(measure)
+
+        /**
+         * What the phone's own player calls the sound this song is (or is a piece of), and how far into it this
+         * song begins: lets a place in a book be carried between phone and box ([BoxPlace]). Null = not known.
+         */
+        var mediaId: String? = null
+        var startMs: Long = 0
     }
 
     /** The types the box's decoder plays, and the ones that are one of those under another name. */
@@ -171,12 +178,12 @@ object BoxSend {
                 val extension = extensionFor(fileName, if (uri.scheme == "content") context.contentResolver.getType(uri) else null)
                     ?: throw IllegalStateException(context.getString(R.string.msg_box_bad_type, fileName.ifEmpty { title }))
                 if (length >= 0) {
-                    Track(title, extension, length) { open(context, uri) }
+                    Track(title, extension, length) { open(context, uri) }.also { it.mediaId = s }
                 } else {
                     // The phone won't say how long it is and the box has to be told up front: take a copy and count.
                     val copy = File(context.cacheDir, COPIES).apply { mkdirs() }.let { File.createTempFile("track", ".$extension", it) }
                     open(context, uri).use { input -> copy.outputStream().use { input.copyTo(it) } }
-                    Track(title, extension, copy.length()) { copy.inputStream() }
+                    Track(title, extension, copy.length()) { copy.inputStream() }.also { it.mediaId = s }
                 }
             } catch (e: IllegalStateException) {
                 throw e
@@ -204,9 +211,10 @@ object BoxSend {
             val folder = File(context.cacheDir, COPIES)
             // Someone reading aloud, in far more bytes than that needs: made smaller on the way, piece by piece.
             val spoken = card.audiobook || fileName.endsWith(".m4b", ignoreCase = true)
-            BoxShrink.pieces(context, uri, title, length, spoken, marks, folder, card.uid)?.let { return it }
+            // (Every piece is a stretch of the one sound the phone plays for this card: its startMs says where.)
+            BoxShrink.pieces(context, uri, title, length, spoken, marks, folder, card.uid)?.let { pieces -> return pieces.onEach { it.mediaId = card.uri } }
             if (extension != "m4a" || length < BoxSplit.WORTH_SPLITTING_BYTES) return null
-            BoxSplit.pieces(context, uri, title, length, marks, File(folder, "pieces-" + card.uid))
+            BoxSplit.pieces(context, uri, title, length, marks, File(folder, "pieces-" + card.uid))?.onEach { it.mediaId = card.uri }
         } catch (_: Exception) {
             null
         }
@@ -239,10 +247,14 @@ object BoxSend {
     private fun downloadedTracks(context: Context, card: Card): List<Track> {
         val player = BoopBoxApp.get(context).player
         val found = mutableListOf<Pair<String, File>>()
+        val ids = mutableListOf<String>()  // what the phone's player calls each of them
         if (card.sourceType == SourceType.PODCAST) {
             val feed = player.podcastCache.loadFeed(card.uri) ?: return emptyList()
             val episode = player.podcastCache.targetEpisode(card, feed) ?: return emptyList()
-            player.podcastCache.cachedFile(card.uri, episode.url)?.let { found += episode.title to it }
+            player.podcastCache.cachedFile(card.uri, episode.url)?.let {
+                found += episode.title to it
+                ids += episode.url
+            }
         } else {
             val detail = player.yoto.cachedCard(card.uri) ?: return emptyList()
             val chapters = if (detail.category == "podcast") detail.chapters.take(1) else detail.chapters
@@ -251,11 +263,14 @@ object BoxSend {
                     val file = player.podcastCache.cachedFileKeyed("yoto:" + card.uri, ch.key + "/" + t.key) ?: return@forEachIndexed
                     val title = yotoPrettyTitle(ch.title) + if (ch.tracks.size > 1) " · " + (t.title ?: (i + 1).toString()) else ""
                     found += title to file
+                    ids += ch.key + "/" + t.key
                 }
             }
         }
         // (Downloads are kept without a type in their name: the first bytes say what they are.)
-        return found.mapNotNull { (title, file) -> sniffExtension(file)?.let { ext -> Track(title, ext, file.length()) { file.inputStream() } } }
+        return found.mapIndexedNotNull { i, (title, file) ->
+            sniffExtension(file)?.let { ext -> Track(title, ext, file.length()) { file.inputStream() }.also { it.mediaId = ids[i] } }
+        }
     }
 
     /** What kind of sound file this is, by how it begins; null when the box can't play it. */

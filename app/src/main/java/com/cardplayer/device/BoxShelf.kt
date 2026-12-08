@@ -69,7 +69,12 @@ data class BoxBooks(
      */
     val sent: Map<String, String> = emptyMap(),
     /** Cards deleted on this phone that the box still has: taken off the box the next time it is there. */
-    val remove: Set<String> = emptySet()
+    val remove: Set<String> = emptySet(),
+    /** For each card this phone sent: where each of its songs on the box sits in what the phone plays ([BoxPlace]). */
+    val marks: Map<String, List<BoxPlaceMark>> = emptyMap(),
+    /** For a card that continues: the box's place when it and the phone's were last made the same, and when that was. */
+    val places: Map<String, String> = emptyMap(),
+    val placeSyncedAt: Map<String, Long> = emptyMap()
 )
 
 /** One thing still to be done on the box, for the "On the box" list. */

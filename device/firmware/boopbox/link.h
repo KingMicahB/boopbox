@@ -347,7 +347,13 @@ void linkHandle(const String &m) {
           why = "not a rule";
         if (!why && c == "cardset" && jsonHas(m, "place") && jsonNum(m, "place", 1) == 0) placeForget(uid.c_str());
         // The phone knows where the card had got to (it was played there since): the box picks it up from there.
-        if (!why && c == "cardset" && jsonHas(m, "song")) placeWrite(uid.c_str(), (int)jsonNum(m, "song", 0), (uint32_t)jsonNum(m, "sec", 0));
+        if (!why && c == "cardset" && jsonHas(m, "song")) {
+          int song = (int)jsonNum(m, "song", 0);
+          uint32_t sec = (uint32_t)jsonNum(m, "sec", 0);
+          // (The card is playing this moment, most likely because it has just woken the box: it jumps there.)
+          if (trackLoaded && strcasecmp(uid.c_str(), playingCard) == 0 && song >= 0 && song < (int)tracks.size()) startTrack(song, sec);
+          else placeWrite(uid.c_str(), song, sec);
+        }
         if (!why) out = cardJson(uid.c_str(), c == "cardget");
       }
     }

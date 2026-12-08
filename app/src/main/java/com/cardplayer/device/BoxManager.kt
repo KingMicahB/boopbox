@@ -177,6 +177,8 @@ class BoxManager(private val app: BoopBoxApp) {
         start()
         val box = store.box.value ?: return
         link.open(box, now = true)
+        // (Already connected: the list of its cards is asked for afresh, which also carries places in books across.)
+        refreshCards()
         // Android only lets the background service start while the app is on screen: when the phone started the
         // app by itself (after an update, say) it could not, so try again now.
         BoxService.start(app)
@@ -552,7 +554,16 @@ class BoxManager(private val app: BoopBoxApp) {
                 over.command(BoxSend.liftCommand(card, app.settings.settings.value).toString())
                 mark("all copied")
                 val key = keyOf(card, tracks)
-                shelf.update { it.copy(sent = it.sent + (card.uid to key)) }
+                val placeMarks = BoxPlace.marks(tracks)
+                // (Its files are new: whatever place the box kept for it is gone, and the phone's is the one to go by.)
+                shelf.update {
+                    it.copy(
+                        sent = it.sent + (card.uid to key),
+                        marks = if (placeMarks != null) it.marks + (card.uid to placeMarks) else it.marks - card.uid,
+                        places = it.places - card.uid,
+                        placeSyncedAt = it.placeSyncedAt - card.uid
+                    )
+                }
                 _stale.value = _stale.value - card.uid
                 takeStateFrom(over.command(buildJsonObject {
                     put("c", "done")
@@ -621,7 +632,7 @@ class BoxManager(private val app: BoopBoxApp) {
      * away it is remembered and done when the box is back.
      */
     fun removeFromBox(uid: String) {
-        shelf.update { it.copy(remove = it.remove + uid, sent = it.sent - uid) }
+        shelf.update { it.copy(remove = it.remove + uid, sent = it.sent - uid, marks = it.marks - uid, places = it.places - uid, placeSyncedAt = it.placeSyncedAt - uid) }
         scope.launch { catchUp() }
     }
 
@@ -648,7 +659,7 @@ class BoxManager(private val app: BoopBoxApp) {
         if (store.box.value == null) return
         val cards = app.cards.cards.value
         val gone = BoxShelf.deleted(shelf.books.value, cards)
-        if (gone.isNotEmpty()) shelf.update { it.copy(remove = it.remove + gone, sent = it.sent - gone) }
+        if (gone.isNotEmpty()) shelf.update { it.copy(remove = it.remove + gone, sent = it.sent - gone, marks = it.marks - gone, places = it.places - gone, placeSyncedAt = it.placeSyncedAt - gone) }
         if (!link.signedIn.value || !catchUpLock.tryLock()) return
         try {
             for (uid in shelf.books.value.remove) {
@@ -685,6 +696,7 @@ class BoxManager(private val app: BoopBoxApp) {
                         put("sleep", rule.int("sleep"))
                     })
                 }
+                syncPlace(card, there)
                 val sentKey = shelf.books.value.sent[card.uid] ?: continue
                 if (!BoxSend.canSend(card)) continue
                 val key = keyOf(card)
@@ -706,6 +718,53 @@ class BoxManager(private val app: BoopBoxApp) {
             }
         } finally {
             catchUpLock.unlock()
+        }
+    }
+
+    /**
+     * A card that continues: whichever of the phone and the box played it last, the other picks up from there
+     * ([BoxPlace]). [there] is the card as the box has just listed it, with the place it keeps.
+     */
+    private suspend fun syncPlace(card: Card, there: BoxCard) {
+        // (A shuffled card keeps no place on the box; a trimmed one counts its milliseconds differently on the phone.)
+        if (!card.continues || card.shuffle || card.clips.isNotEmpty()) return
+        val books = shelf.books.value
+        val marks = books.marks[card.uid] ?: return
+        // Playing on the phone this moment: its place is still moving. Next time.
+        if (app.player.nowPlaying.value?.let { it.card.uid == card.uid && it.isPlaying } == true) return
+        val phone = app.positions.get(card.uid)
+        val boxPlace = BoxPlace.word(there.song, there.sec)
+        fun same(place: String) = shelf.update {
+            it.copy(places = it.places + (card.uid to place), placeSyncedAt = it.placeSyncedAt + (card.uid to System.currentTimeMillis()))
+        }
+        when (BoxPlace.decide(boxPlace, books.places[card.uid], phone?.updatedAt, books.placeSyncedAt[card.uid] ?: 0)) {
+            BoxPlace.Way.BOX_TO_PHONE -> {
+                val place = BoxPlace.toPhone(marks, there.song, there.sec)
+                if (place != null) {
+                    app.positions.save(card.uid, place.first, place.second)
+                    BoxLog.note(TAG, "${card.uid}: the box got to song ${there.song + 1}, ${there.sec} s in; the phone carries on from there")
+                } else if (books.places[card.uid].orEmpty().isNotEmpty()) {
+                    app.positions.clear(card.uid)  // played to its end on the box
+                    BoxLog.note(TAG, "${card.uid}: played to its end on the box; the phone starts it from the beginning too")
+                }
+                same(boxPlace)
+            }
+            BoxPlace.Way.PHONE_TO_BOX -> {
+                val place = phone?.let { BoxPlace.toBox(marks, it.mediaId, it.positionMs) }
+                if (place == null) {
+                    same(boxPlace)  // (the phone is in a part of it the box has not got: nothing to carry over)
+                } else if (say(buildJsonObject {
+                        put("c", "cardset")
+                        put("uid", card.uid)
+                        put("song", place.first)
+                        put("sec", place.second)
+                    })
+                ) {
+                    BoxLog.note(TAG, "${card.uid}: the phone got to song ${place.first + 1}, ${place.second} s in; the box carries on from there")
+                    same(BoxPlace.word(place.first, place.second))
+                }
+            }
+            BoxPlace.Way.NONE -> {}
         }
     }
 

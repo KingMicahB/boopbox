@@ -189,7 +189,7 @@ object BoxShrink {
                 open = { file(i).inputStream() },
                 release = { piece.drop() },
                 remembered = { index?.sizeOf(book, piece.key) }
-            )
+            ).also { it.startMs = piece.part.startMs }
         }
 
         /**
