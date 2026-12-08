@@ -59,6 +59,7 @@
 
 #include <WiFi.h>
 #include <esp_wifi.h>
+#include <esp_phy_init.h>
 #include <WebServer.h>
 #include <uri/UriGlob.h>
 #include <SD.h>
@@ -377,6 +378,16 @@ void command(String line) {
     Serial.printf("link: while sound plays, Bluetooth speaks every %u ms\n", linkQuietMs);
   } else if (line.startsWith("rfpower ")) {
     wantedFieldStrength = constrain(line.substring(8).toInt(), 1, 63);
+  } else if (line == "radio recal") {
+    // The radio's own tuning is worked out once and kept; if it was worked out badly (a sagging
+    // supply at that moment, say) the box hears and is heard poorly ever after. This throws the
+    // kept tuning away and restarts: the radio is tuned afresh as it comes up.
+    linkEnd();
+    esp_err_t gone = esp_phy_erase_cal_data_in_nvs();
+    Serial.printf("radio: kept tuning thrown away (%s), restarting\n", gone == ESP_OK ? "ok" : esp_err_to_name(gone));
+    Serial.flush();
+    delay(200);
+    ESP.restart();
   } else if (line == "bt off" || line == "bt on") {
     if (line == "bt off") linkEnd();
     else linkBegin();
