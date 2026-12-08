@@ -575,6 +575,7 @@ class BoxManager(private val app: BoopBoxApp) {
             overWifi = null
             wifi.leave()
             _sending.value = null
+            BoxShrink.stop()  // (pieces of a book being made smaller ahead of time: no more of them)
             File(app.cacheDir, "box-out").deleteRecursively()
         }
     }

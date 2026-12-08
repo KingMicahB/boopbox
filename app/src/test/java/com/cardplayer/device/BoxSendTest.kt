@@ -94,6 +94,35 @@ class BoxSendTest {
     }
 
     @Test
+    fun aPieceOfRememberedSizeIsNotMadeToSeeThatTheBoxHasIt() {
+        // Pieces of a book made smaller on the way (BoxShrink): measuring one means making it.
+        val bytes = listOf(ByteArray(300) { 1 }, ByteArray(400) { 2 }, ByteArray(500) { 3 })
+        val madeNow = mutableListOf<Int>()
+        fun pieces(remembered: List<Long?>) = bytes.mapIndexed { i, b ->
+            BoxSend.Track("Part ${i + 1}", "m4a", 1000, { madeNow += i; b.size.toLong() }, { b.inputStream() }, remembered = { remembered[i] })
+        }
+        BoxSend.sync(box(), "04A1B2C3", "Book", pieces(listOf(null, null, null)), emptyList()) {}
+        assertEquals(listOf(0, 1, 2), madeNow)
+        madeNow.clear()
+        puts.clear()
+
+        // Again: the first two are remembered as they are on the box; the third is remembered wrongly, so it is
+        // made, found to be what the box has after all, and not sent either.
+        BoxSend.sync(box(), "04A1B2C3", "Book", pieces(listOf(300, 400, 999)), emptyList()) {}
+        assertEquals(listOf(2), madeNow)
+        assertEquals(listOf("/cards/04A1B2C3/card.json"), puts)
+
+        // The box lost the second one: only that one is made and sent, at its real size.
+        files.remove("/cards/04A1B2C3/002.m4a")
+        madeNow.clear()
+        puts.clear()
+        BoxSend.sync(box(), "04A1B2C3", "Book", pieces(listOf(300, 401, 500)), emptyList()) {}
+        assertEquals(listOf(1), madeNow)
+        assertEquals(listOf("/cards/04A1B2C3/002.m4a", "/cards/04A1B2C3/card.json"), puts)
+        assertArrayEquals(bytes[1], files["/cards/04A1B2C3/002.m4a"])
+    }
+
+    @Test
     fun theBoxsOwnReasonComesBack() {
         sd = false
         val refused = assertThrows(BoxClient.Refused::class.java) { box().put("/cards/04A1B2C3/001.mp3", 3, ByteArray(3).inputStream()) }

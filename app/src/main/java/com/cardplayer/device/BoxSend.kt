@@ -40,7 +40,12 @@ object BoxSend {
         measure: () -> Long,
         val open: () -> InputStream,
         /** Called when the file has been sent: whatever was made for it on the phone can go. */
-        val release: () -> Unit = {}
+        val release: () -> Unit = {},
+        /**
+         * Its exact size as far as it can be told without making the file (a piece of a book that is made smaller
+         * on the way, [BoxShrink]: what it came to the last time it was made). Null = not known that way.
+         */
+        val remembered: () -> Long? = { null }
     ) {
         constructor(title: String, extension: String, length: Long, open: () -> InputStream) : this(title, extension, length, { length }, open)
 
@@ -75,8 +80,11 @@ object BoxSend {
         var reported = 0L
         onProgress(0f)
         tracks.forEachIndexed { i, track ->
-            if (there[names[i]]?.size == track.length) {
-                sent += track.length
+            // (The remembered size is asked first: a piece that has to be made to be measured is then not made
+            // just to find that the box has it.)
+            val had = there[names[i]]?.size
+            if (had != null && (had == track.remembered() || had == track.length)) {
+                sent += had
             } else {
                 track.open().use { input ->
                     box.put("$folder/${names[i]}", track.length, input) { n ->
@@ -147,7 +155,7 @@ object BoxSend {
         if (card.sourceType == SourceType.PODCAST || card.sourceType == SourceType.YOTO) return downloadedTracks(context, card)
         val sources: List<Pair<String, String>> = when (card.sourceType) { // uri to title
             SourceType.LOCAL_FILE -> {
-                // A long audiobook goes chapter by chapter (see BoxSplit).
+                // A long audiobook goes chapter by chapter (see BoxSplit), made smaller if it is very big (BoxShrink).
                 chaptersOf(context, card)?.let { return it }
                 listOf(card.uri to card.displayName(context))
             }
@@ -179,7 +187,10 @@ object BoxSend {
         }
     }
 
-    /** [card]'s one long file as a track per chapter, or null when it is to be sent whole. */
+    /**
+     * [card]'s one long file as a track per chapter, or null when it is to be sent whole. An audiobook whose
+     * sound is much bigger than talking needs comes back as small pieces instead ([BoxShrink]).
+     */
     private fun chaptersOf(context: Context, card: Card): List<Track>? {
         if (!card.uri.startsWith("content://") && !card.uri.startsWith("file://")) return null
         return try {
@@ -187,11 +198,15 @@ object BoxSend {
             val length = lengthOf(context, uri)
             val fileName = (if (uri.scheme == "content") DocumentFile.fromSingleUri(context, uri)?.name else uri.lastPathSegment).orEmpty()
             val extension = extensionFor(fileName, if (uri.scheme == "content") context.contentResolver.getType(uri) else null)
+            if (extension == null || length <= 0) return null
+            val title = card.displayName(context)
+            val marks = card.chapters.map { it.startMs to it.title }
+            val folder = File(context.cacheDir, COPIES)
+            // Someone reading aloud, in far more bytes than that needs: made smaller on the way, piece by piece.
+            val spoken = card.audiobook || fileName.endsWith(".m4b", ignoreCase = true)
+            BoxShrink.pieces(context, uri, title, length, spoken, marks, folder, card.uid)?.let { return it }
             if (extension != "m4a" || length < BoxSplit.WORTH_SPLITTING_BYTES) return null
-            BoxSplit.pieces(
-                context, uri, card.displayName(context), length, card.chapters.map { it.startMs to it.title },
-                File(File(context.cacheDir, COPIES), "pieces-" + card.uid)
-            )
+            BoxSplit.pieces(context, uri, title, length, marks, File(folder, "pieces-" + card.uid))
         } catch (_: Exception) {
             null
         }
