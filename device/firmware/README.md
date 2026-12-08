@@ -6,13 +6,14 @@ The sketch in `boopbox/` runs on the ESP32 Audio Kit V2.2 wired as in [the wirin
 | | File |
 |---|---|
 | A card on the reader plays its folder on the SD card | `player.h`, `reader.h` |
-| Lifting a card stops, pauses or keeps playing, as the app says for that card | `lift.h`, `player.h` |
+| A card's two rules: lifting it stops, pauses or keeps playing (a card that is only tapped); touching the box with it again continues or starts over | `lift.h`, `player.h` |
+| The phone asks which cards the box has, sets a card's rules, has a card forgotten | `cards.h`, `link.h` |
 | Knob 1 = volume, knob 2 = next song / back | `knobs.h` |
 | Bluetooth link to the phone app: state, playback, volume, bedtime, sleep timer | `link.h` |
 | Hotspot, open only while the phone sends songs; the file server on it | `hotspot.h`, `http.h` |
 | A card the box has not got: ask the phone, play from the phone at once, keep the files | `player.h`, `link.h` |
 | Pairing: hold the phone (BoopBox app) on the reader | `reader.h` |
-| Nap when nothing plays, switch off later | `power.h` |
+| Battery, no switch: nap after 1 minute with nothing playing (a card wakes it), off after 5 (a knob wakes it) | `power.h` |
 | Bluetooth headphones: found, remembered, played to, their buttons obeyed | `headphones.h` |
 | What survives a power cut, the clock, bedtime | `settings.h` |
 
@@ -73,6 +74,25 @@ While the live view (`device/tools/monitor.ps1`) is open it holds the serial por
   reader, proves it knows them on every Bluetooth connection (HMAC both ways), and the hotspot's
   password is made from them. `unpair` on the serial port makes a new secret.
 
+## Battery, and no switch
+
+`power.h` says it in full. In short: after a minute with nothing playing the box naps (radios,
+sound chip and amplifier off, the processor asleep between looks at the reader twice a second);
+a card wakes it and plays at once. After five minutes it is off: the reader is powered down
+too, and only a knob wakes it, with a fresh start.
+
+* **Off is a light sleep unless told otherwise**, so that either knob wakes the box. The chip's
+  deepest sleep can only watch one of the four knob pins (IO36, knob 2); `off deep` on the
+  serial port (`"offDeep":1` from the phone) chooses that instead. The chip itself draws about
+  1 mA more in the light sleep; what the whole board draws either way has not been measured.
+* **A card cannot wake a box that is off.** The reader only notices a card by switching its
+  field on and asking. To have cards wake the box for longer, set the off time to 0 and make
+  the nap's looks rarer (`naplook 2000`: less current, and a card takes up to two seconds to start).
+* **A card that continues keeps its place on the SD card** (`/cards/<UID>/place`), so it survives
+  the box being off and other cards in between.
+* The phone cannot reach a napping box (Bluetooth is off). Every command from the phone counts
+  as use, so an app that wants the box to stay awake asks for its state now and then.
+
 ## Checked, and not yet
 
 Checked on the kit from a computer (serial port, and Bluetooth LE from Windows): playing, next /
@@ -86,6 +106,11 @@ side of the link (sign-in, next from the phone, renaming the box); a card fetche
 after the one-time approval on the phone; the earphone socket's switch; Bluetooth headphones
 (Sony WH-1000XM4): set up, found again after a restart and after a nap, a card played through
 them, smooth.
+
+Not checked on the box at all (written 2026-12-08, built but not flashed): the battery's power
+times, off as a light sleep and waking from it with either knob, a card's "touched again" rule
+and its kept place, and the phone's card commands (`cards`, `cardget`, `cardset`, `cardrm`).
+From the serial port: `cards`, `rule <UID> keep restart`, `nap now`, `deep now`, `off deep`.
 
 Not checked yet: waking the switched-off box with knob 2; the headphones' buttons; headphones
 together with a card fetch over Wi-Fi (memory is thin then); M4A audiobooks through headphones.

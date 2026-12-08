@@ -1,16 +1,33 @@
-// Saving power when nothing is going on.
+// Saving power when nothing is going on. The box runs from a battery and has no switch, so this
+// is all the switching off there is.
 //
 //   Awake    everything on.
-//   Napping  after settings.napAfterMin minutes with nothing playing: Bluetooth, Wi-Fi, the sound
-//            chip and the amplifier are off and the processor sleeps between looks at the card
-//            reader (twice a second). Putting a card on, turning a knob or typing on the serial
-//            port wakes it; what was paused is still there.
-//   Off      after settings.deepAfterMin minutes: deep sleep, the reader powered down too. Only
-//            a turn of knob 2 wakes it (its pin is the one knob pin the sleeping chip can watch),
-//            and waking is a fresh start.
+//   Napping  after settings.napAfterMin minutes (1) with nothing playing: Bluetooth, Wi-Fi, the
+//            sound chip and the amplifier are off and the processor sleeps between looks at the
+//            card reader (every settings.napLookMs, twice a second). Putting a card on, turning a
+//            knob or typing on the serial port wakes it, and a card starts playing at once; what
+//            was paused is still there. The phone can't reach a napping box.
+//   Off      after settings.deepAfterMin minutes (5): the reader is powered down too, so cards
+//            are not noticed any more. Only a knob wakes it, and waking is a fresh start (a card
+//            that continues has its place on the SD card, lift.h). Two ways of being off:
+//              - light sleep (the usual one): the chip keeps its memory and its pins, and a turn
+//                of either knob wakes it. The chip itself draws about 1 mA so.
+//              - deep sleep (settings.offDeep, "off deep" on the serial port, "offDeep":1 from
+//                the phone): the chip draws next to nothing, but only knob 2 wakes it. Its second
+//                pin (IO36) is the one knob pin the chip can watch in deep sleep; the other
+//                three (IO5, IO19, IO22) are not on that part of the chip.
+//            Either way the rest of the board (regulator, sound chip, reader and SD card in
+//            their own sleep) goes on drawing what it draws: measure at the battery.
+//
+// Why cards can't wake a box that is off: the reader (PN532) has no way of noticing a card
+// without switching its radio field on and asking, which is what the nap does twice a second.
+// For a longer battery life with cards still waking the box, lengthen the time between looks
+// ("naplook <ms>", "napLook" from the phone: a card then takes up to that long to start) and
+// set the off time to 0 (never).
 #pragma once
 
-const uint32_t NAP_LOOK_MS = 500;
+RTC_NOINIT_ATTR uint32_t wokenByKnob;  // survives the restart that follows waking from "off"
+const uint32_t WOKEN_BY_KNOB = 0xB00BB0C5;
 volatile uint32_t lastActiveMs = 0;
 volatile bool wakeWanted = false;        // something happened during a nap: the main loop wakes the rest up
 volatile bool deepSleepWanted = false;   // the reader task powers the reader down and parks itself
@@ -66,7 +83,8 @@ void napBetweenLooks() {
       gpio_wakeup_enable(pin, digitalRead(pin) ? GPIO_INTR_LOW_LEVEL : GPIO_INTR_HIGH_LEVEL);
     }
   esp_sleep_enable_gpio_wakeup();
-  esp_sleep_enable_timer_wakeup((uint64_t)NAP_LOOK_MS * 1000);
+  uint32_t lookMs = constrain(settings.napLookMs, 100, 5000);
+  esp_sleep_enable_timer_wakeup((uint64_t)lookMs * 1000);
   uart_set_wakeup_threshold(UART_NUM_0, 3);
   esp_sleep_enable_uart_wakeup(UART_NUM_0);
   Serial.flush();
@@ -75,7 +93,7 @@ void napBetweenLooks() {
     for (int j = 0; j < 2; j++) gpio_wakeup_disable((gpio_num_t)KNOB_PINS[i][j]);
   if (slept != ESP_OK) {  // something still has the radio on: just wait instead
     napSleepRefused++;
-    vTaskDelay(pdMS_TO_TICKS(NAP_LOOK_MS));
+    vTaskDelay(pdMS_TO_TICKS(lookMs));
     return;
   }
   napSleeps++;
@@ -84,9 +102,9 @@ void napBetweenLooks() {
 }
 
 void enterDeepSleep() {
-  Serial.println("power: switching off. Turn knob 2 to wake the box.");
+  Serial.printf("power: switching off. Turn %s to wake the box.\n", settings.offDeep ? "knob 2" : "a knob");
   if (settingsDirtyMs) settingsSave();
-  playerStop();
+  playerStop();  // (a card that continues gets its place written to the SD card here)
   linkEnd();
   hotspotClose();
   soundPower(false);
@@ -96,9 +114,32 @@ void enterDeepSleep() {
   while (!readerParked && millis() - start < 2500) delay(10);
   if (cardFast) SD_MMC.end();
   else SD.end();
-  // Knob 2's second pin (IO36) is the one pin of the knobs that deep sleep can watch. (The nap's
-  // own wake-ups are cleared first: its half-second timer would wake the box straight away.)
+  // (The nap's own wake-ups are cleared first: its timer would wake the box straight away.)
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  if (!settings.offDeep) {
+    // Light sleep until any of the four knob pins changes, then a fresh start.
+    if (knobTaskHandle) vTaskSuspend(knobTaskHandle);
+    for (int i = 0; i < 2; i++)
+      for (int j = 0; j < 2; j++) {
+        gpio_num_t pin = (gpio_num_t)KNOB_PINS[i][j];
+        gpio_wakeup_enable(pin, digitalRead(pin) ? GPIO_INTR_LOW_LEVEL : GPIO_INTR_HIGH_LEVEL);
+      }
+    esp_sleep_enable_gpio_wakeup();
+    Serial.flush();
+    if (esp_light_sleep_start() == ESP_OK) {
+      wokenByKnob = WOKEN_BY_KNOB;
+      ESP.restart();
+    }
+    // Refused (something still had a radio on): the deep sleep below it is, then.
+    Serial.println("power: the light sleep was refused, sleeping deeply instead (knob 2 wakes the box)");
+    for (int i = 0; i < 2; i++)
+      for (int j = 0; j < 2; j++) gpio_wakeup_disable((gpio_num_t)KNOB_PINS[i][j]);
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  }
+  // Knob 2's second pin (IO36) is the one pin of the knobs that deep sleep can watch. The
+  // amplifier's switch is held off through it: a sleeping chip lets go of its pins otherwise.
+  gpio_hold_en((gpio_num_t)PIN_AMP_ENABLE);
+  gpio_deep_sleep_hold_en();
   esp_sleep_enable_ext0_wakeup((gpio_num_t)KNOB_PINS[1][1], digitalRead(KNOB_PINS[1][1]) ? 0 : 1);
   Serial.flush();
   esp_deep_sleep_start();
@@ -118,6 +159,10 @@ void servicePower() {
 }
 
 const char *wakeReason() {
+  // (Read once, at start-up: the mark is used up.)
+  bool knob = esp_reset_reason() == ESP_RST_SW && wokenByKnob == WOKEN_BY_KNOB;
+  wokenByKnob = 0;
+  if (knob) return "woken by a knob";
   switch (esp_sleep_get_wakeup_cause()) {
     case ESP_SLEEP_WAKEUP_EXT0: return "woken by knob 2";
     case ESP_SLEEP_WAKEUP_TIMER: return "woken by its timer";

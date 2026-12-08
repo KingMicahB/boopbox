@@ -47,3 +47,19 @@ AUTH
 ```
 
 The messages are listed at the top of `device/firmware/boopbox/link.h`.
+
+The cards on the box, the same way (after `AUTH`): which there are, one card with its songs, a
+card that is only tapped and starts over when tapped again, and a card forgotten:
+
+```
+{"c":"cards","id":1}
+3
+{"c":"cardget","uid":"04A1B2C3","id":2}
+2
+{"c":"cardset","uid":"04A1B2C3","lift":"keep","again":"restart","id":3}
+2
+{"c":"cardrm","uid":"04A1B2C3","id":4}
+2
+```
+
+Without Bluetooth, each of them can be typed on the serial port after `say `.

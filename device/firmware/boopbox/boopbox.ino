@@ -20,8 +20,8 @@
 // Phone (link.h): Bluetooth LE, always on while the box is awake. Wi-Fi (hotspot.h, http.h) is
 //   off until the phone asks for the box's hotspot to send songs, and closes again afterwards.
 // Pairing (reader.h): hold the phone, with the BoopBox app, on the reader.
-// Power (power.h): naps when nothing plays (a card or a knob wakes it), later switches off
-//   (knob 2 wakes it).
+// Power (power.h): the box runs from a battery and has no switch. It naps after a minute with
+//   nothing playing (a card or a knob wakes it) and switches off after five (a knob wakes it).
 //
 // Serial commands (115200 baud, one per line):
 //   status                 SD card, reader, what is playing, phone, power
@@ -36,6 +36,10 @@
 //   secret                 the box's secret, for testing the Bluetooth link from a computer
 //   unpair                 make a new secret: every phone has to be tapped on the box again
 //   nap <minutes> | deep <minutes>   when to nap / switch off (0 = never); "nap now", "deep now"
+//   off light | off deep   how the box is off: light = either knob wakes it, deep = least current, only knob 2 wakes it
+//   naplook <ms>           how often a napping box looks at the reader (100-5000; longer = less current, a card starts later)
+//   cards                  the cards on the SD card, with their rules (cards.h)
+//   rule <UID> [stop|pause|keep] [continue|restart]   a card's rules (lift.h), e.g. rule 04A1B2C3 keep restart
 //   say <json>             a command as the phone would send it over Bluetooth (link.h)
 //   quiet                  start / stop printing what the sound decoder says
 //   field pulse | field steady   the reader's radio field off between looks (ticks in earphones) or left on
@@ -147,6 +151,7 @@ extern volatile bool deepSleepWanted, readerParked;
 #include "codec.h"
 #include "lift.h"
 #include "player.h"
+#include "cards.h"
 #include "knobs.h"
 #include "hotspot.h"
 #include "http.h"
@@ -192,9 +197,10 @@ void command(String line) {
     if (wifiHome) Serial.printf("wifi: on the home network \"%s\" as %s (Bluetooth is off meanwhile)\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
     else if (hotspot) Serial.printf("hotspot:\"%s\" open (Bluetooth is off meanwhile), %d phone(s) on it\n", apName.c_str(), WiFi.softAPgetStationNum());
     else Serial.println("hotspot: closed");
-    Serial.printf("power: %s, idle %u s, naps after %u min, off after %u min; slept %u times between looks (%u refused)\n",
-                  napping ? "napping" : "awake", (unsigned)((millis() - lastActiveMs) / 1000), settings.napAfterMin,
-                  settings.deepAfterMin, (unsigned)napSleeps, (unsigned)napSleepRefused);
+    Serial.printf("power: %s, idle %u s, naps after %u min (a look every %u ms), off after %u min (%s); slept %u times between looks (%u refused)\n",
+                  napping ? "napping" : "awake", (unsigned)((millis() - lastActiveMs) / 1000), settings.napAfterMin, settings.napLookMs,
+                  settings.deepAfterMin, settings.offDeep ? "deep: knob 2 wakes it" : "light: either knob wakes it", (unsigned)napSleeps,
+                  (unsigned)napSleepRefused);
     printHeap("now");
     Serial.printf("memory: least ever free %u; unused stack: player %u, reader %u, knobs %u, main %u\n",
                   (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)uxTaskGetStackHighWaterMark(playerTaskHandle),
@@ -273,6 +279,37 @@ void command(String line) {
     enterNap();
   } else if (line == "deep now") {
     enterDeepSleep();
+  } else if (line == "off light" || line == "off deep") {
+    settings.offDeep = line == "off deep";
+    settingsSave();
+    Serial.printf("power: off is %s\n", settings.offDeep ? "the deep sleep (least current, only knob 2 wakes the box)" : "the light sleep (either knob wakes the box)");
+  } else if (line.startsWith("naplook ")) {
+    settings.napLookMs = constrain(line.substring(8).toInt(), 100, 5000);
+    settingsSave();
+    Serial.printf("power: a napping box looks at the reader every %u ms\n", settings.napLookMs);
+  } else if (line == "cards") {
+    String answer;
+    linkHttpAnswer = &answer;
+    cardsList("");
+    linkHttpAnswer = nullptr;
+    Serial.print(answer);
+  } else if (line.startsWith("rule ")) {
+    // rule <UID> [stop|pause|keep] [continue|restart]
+    String rest = line.substring(5), uid, mode, again;
+    rest.trim();
+    int space = rest.indexOf(' ');
+    uid = space < 0 ? rest : rest.substring(0, space);
+    uid.toUpperCase();
+    while (space >= 0) {
+      int next = rest.indexOf(' ', space + 1);
+      String word = rest.substring(space + 1, next < 0 ? rest.length() : next);
+      if (liftModeOf(word) >= 0) mode = word;
+      else if (againOf(word) >= 0) again = word;
+      space = next;
+    }
+    PlayerGuard g;
+    if (!liftSet(uid.c_str(), mode, -1, again)) Serial.println("rule: rule <UID> [stop|pause|keep] [continue|restart]");
+    else Serial.println(cardJson(uid.c_str(), false));
   } else if (line.startsWith("nap ") || line.startsWith("deep ")) {
     uint16_t minutes = (uint16_t)line.substring(line.indexOf(' ') + 1).toInt();
     if (line.startsWith("nap")) settings.napAfterMin = minutes;
@@ -340,7 +377,7 @@ void command(String line) {
     listFolder(path);
   } else if (line.length()) {
     Serial.println("commands: status | ls [folder] | cp <file> <new file> | rm <path> | card <UID> | card off | play <file> | stop | pause | resume | "
-                   "next | prev | vol <0-33> | hotspot on|off | secret | unpair | nap <min>|now | deep <min>|now | say <json> | quiet | field pulse|steady | look <ms> | pace <ms> | rfpower <1-63> | reader off|on | bt off|on | amp off|on | steady on|off|auto | outputs hold|auto");
+                   "next | prev | vol <0-33> | hotspot on|off | secret | unpair | nap <min>|now | deep <min>|now | off light|deep | naplook <ms> | cards | rule <UID> [stop|pause|keep] [continue|restart] | say <json> | quiet | field pulse|steady | look <ms> | pace <ms> | rfpower <1-63> | reader off|on | bt off|on | amp off|on | steady on|off|auto | outputs hold|auto");
   }
 }
 
@@ -352,6 +389,8 @@ void setup() {
   Serial.println();
   Serial.printf("BoopBox firmware, stage %d (%s)\n", FIRMWARE_VERSION, wakeReason());
   pinMode(PIN_EARPHONE_SWITCH, INPUT);
+  gpio_hold_dis((gpio_num_t)PIN_AMP_ENABLE);  // (held off through a deep sleep: power.h)
+  gpio_deep_sleep_hold_dis();
   esp_register_freertos_idle_hook_for_cpu(mayDoze, 0);
   esp_register_freertos_idle_hook_for_cpu(mayDoze, 1);
   uint64_t mac = ESP.getEfuseMac();  // the chip's factory address: the same on every start

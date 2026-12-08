@@ -15,7 +15,8 @@
 //   {"c":"time","epoch":1795651200,"tz":120}          the time, and minutes east of UTC
 //   {"c":"get"}                                         -> {"e":"settings",...,"name":"Kids' room"}
 //   {"c":"set","maxVol":24,"bedOn":1,"bedStart":1140,"bedEnd":420,"bedVol":14,"bedSleep":30,
-//             "napAfter":5,"deepAfter":120,"name":"Kids' room"}   any of these ("name":"" = no name)
+//             "napAfter":1,"deepAfter":5,"offDeep":0,"napLook":500,"name":"Kids' room"}   any of these
+//                                                       ("name":"" = no name; the power ones: power.h)
 //   {"c":"state"}                                       -> {"e":"state",...}
 //   {"c":"play"} {"c":"pause"} {"c":"next"} {"c":"prev"} {"c":"stop"}
 //   {"c":"vol","v":12}   {"c":"seek","by":-10}   {"c":"sleep","min":20}   (0 = no sleep timer)
@@ -36,10 +37,30 @@
 //                                                       the phone is sending this card; until a song
 //                                                       has landed it can be played from base + name
 //   {"c":"done","uid":"04A1B2C3"}                       all of it has been sent
+// The cards on the box (cards.h):
+//   {"c":"cards"}                                       -> one {"e":"cardinfo",...} per card, then
+//                                                       {"e":"cards","n":12,"sdFreeMB":51234}
+//   {"c":"cards","after":"04A1B2C3","max":20}           the same in pieces: the cards after that one
+//                                                       ("more":1 in the last line = there are more)
+//   {"c":"cardget","uid":"04A1B2C3"}                    -> {"e":"cardinfo","uid":..,"name":"Gruffalo","n":11,
+//                                                       "kb":48211,"done":1,"lift":"pause","grace":3,
+//                                                       "again":"continue","song":2,"sec":41,
+//                                                       "files":["001.mp3",...]}
+//                                                       (done 0 = only part of it has arrived; again "" =
+//                                                       nothing said; song / sec = its kept place, if any)
+//   {"c":"cardset","uid":"04A1B2C3","lift":"keep","grace":3,"again":"restart","place":0}
+//                                                       its rules, any of them (lift.h); "place":0 forgets
+//                                                       where it had got to. Answer: its {"e":"cardinfo"}
+//   {"c":"cardrm","uid":"04A1B2C3"}                     the box forgets the card: its songs are deleted
+//   Adding a card, or giving one other songs, is the sending that was there already: "wifi",
+//   then its files over Wi-Fi (http.h), "incoming" / "done". Songs are too big for Bluetooth.
 //   {"c":"nocard","uid":"04A1B2C3"}                     the phone has nothing for that card
-//   {"c":"lift","uid":"04A1B2C3","mode":"stop","grace":3}   what taking that card away does: "stop",
-//                                                       "pause" or "keep" (playing), after that many
-//                                                       seconds to put it back (lift.h)
+//   {"c":"lift","uid":"04A1B2C3","mode":"stop","grace":3,"again":"continue"}
+//                                                       what taking that card away does: "stop", "pause" or
+//                                                       "keep" (playing: a card that is only tapped), after
+//                                                       that many seconds to put it back; and, if said, what
+//                                                       touching the box with it again does: "continue" or
+//                                                       "restart" (lift.h)
 // Box to phone:
 //   {"e":"card","uid":"04A1B2C3","have":0}              a card was put on that the box has not got
 //                                                       (have 1: only part of it)
@@ -152,7 +173,7 @@ String settingsJsonRest() {
   return String("{\"e\":\"settings\",\"maxVol\":") + settings.maxVolume + ",\"bedOn\":" + (settings.bedOn ? 1 : 0) +
          ",\"bedStart\":" + settings.bedStart + ",\"bedEnd\":" + settings.bedEnd + ",\"bedVol\":" + settings.bedVolume +
          ",\"bedSleep\":" + settings.bedSleepMin + ",\"napAfter\":" + settings.napAfterMin + ",\"deepAfter\":" +
-         settings.deepAfterMin + ",\"name\":\"" + jsonEscape(settings.name) + "\",\"clock\":" + (clockKnown ? minutesNow() : -1) + ",\"sdFreeMB\":" + String(sdFreeMb) + "}";
+         settings.deepAfterMin + ",\"offDeep\":" + (settings.offDeep ? 1 : 0) + ",\"napLook\":" + settings.napLookMs + ",\"name\":\"" + jsonEscape(settings.name) + "\",\"clock\":" + (clockKnown ? minutesNow() : -1) + ",\"sdFreeMB\":" + String(sdFreeMb) + "}";
 }
 
 // ---------------------------------------------------------------- what the phone says
@@ -225,6 +246,8 @@ void linkHandle(const String &m) {
     settings.bedSleepMin = constrain(jsonNum(m, "bedSleep", settings.bedSleepMin), 0, 600);
     settings.napAfterMin = constrain(jsonNum(m, "napAfter", settings.napAfterMin), 0, 600);
     settings.deepAfterMin = constrain(jsonNum(m, "deepAfter", settings.deepAfterMin), 0, 6000);
+    settings.offDeep = jsonNum(m, "offDeep", settings.offDeep) != 0;
+    settings.napLookMs = constrain(jsonNum(m, "napLook", settings.napLookMs), 100, 5000);
     if (jsonHas(m, "name")) {
       settingsSetName(jsonStr(m, "name"));
       Serial.printf("name: \"%s\"\n", settings.name);
@@ -290,9 +313,34 @@ void linkHandle(const String &m) {
   } else if (c == "done") {
     playerIncomingDone(jsonStr(m, "uid").c_str());
     linkReply(m, true, "");
+  } else if (c == "cards") {
+    cardsList(jsonStr(m, "after"), (int)jsonNum(m, "max", 0), m);
+  } else if (c == "cardget" || c == "cardset" || c == "cardrm") {
+    String uid = jsonStr(m, "uid"), out;
+    uid.toUpperCase();
+    const char *why = nullptr;
+    {
+      PlayerGuard g;  // (let go again before anything is sent)
+      if (!sdOk) why = "no SD card";
+      else if (!liftUidOk(uid.c_str()) || !CARD.exists(String("/cards/") + uid)) why = "no such card";
+      else if (c == "cardrm") {
+        if (!cardRemove(uid.c_str())) why = "could not delete it";
+      } else {
+        if (c == "cardset" && !liftSet(uid.c_str(), jsonStr(m, "lift"), jsonNum(m, "grace", -1), jsonStr(m, "again"))) why = "not a rule";
+        if (!why && c == "cardset" && jsonHas(m, "place") && jsonNum(m, "place", 1) == 0) placeForget(uid.c_str());
+        if (!why) out = cardJson(uid.c_str(), c == "cardget");
+      }
+    }
+    if (why || !out.length()) {
+      linkReply(m, !why, why ? why : "");
+      linkSendState();
+    } else {
+      if (jsonHas(m, "id")) out = out.substring(0, out.length() - 1) + ",\"id\":" + String(jsonNum(m, "id", 0)) + "}";
+      linkSend(out);
+    }
   } else if (c == "lift") {
     PlayerGuard g;
-    linkReply(m, liftSet(jsonStr(m, "uid").c_str(), jsonStr(m, "mode"), jsonNum(m, "grace", 0)), "not a card and stop, pause or keep");
+    linkReply(m, liftSet(jsonStr(m, "uid").c_str(), jsonStr(m, "mode"), jsonNum(m, "grace", 0), jsonStr(m, "again")), "not a card and stop, pause or keep");
   } else if (c == "nocard") {
     Serial.printf("card %s: the phone has nothing for it\n", jsonStr(m, "uid").c_str());
     playerAnswered(jsonStr(m, "uid").c_str(), false);

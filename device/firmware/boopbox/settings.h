@@ -8,8 +8,11 @@ struct Settings {
   uint16_t bedStart = 19 * 60, bedEnd = 7 * 60;  // minutes from midnight
   uint8_t bedVolume = 14;
   uint16_t bedSleepMin = 30;  // a card tapped at bedtime stops after this long (0 = plays on)
-  uint16_t napAfterMin = 5;   // nothing playing for this long: low power, a card wakes it (0 = never)
-  uint16_t deepAfterMin = 120;  // and after this long: off, a turn of knob 2 wakes it (0 = never)
+  // The box runs from a battery and has no switch (power.h).
+  uint16_t napAfterMin = 1;   // nothing playing for this long: low power, a card or a knob wakes it (0 = never)
+  uint16_t deepAfterMin = 5;  // and after this long: off, only a knob wakes it (0 = never)
+  bool offDeep = false;       // off = the chip's deepest sleep: least current, but only knob 2 wakes it
+  uint16_t napLookMs = 500;   // in low power the reader is looked at this often
   // The box's secret. A phone gets it when it is tapped on the reader, and proves it knows it
   // every time it connects over Bluetooth. The hotspot's password is made from it too.
   uint8_t secret[16] = {0};
@@ -84,6 +87,17 @@ void settingsLoad() {
   settings.bedSleepMin = prefs.getUShort("bedSleep", settings.bedSleepMin);
   settings.napAfterMin = prefs.getUShort("napAfter", settings.napAfterMin);
   settings.deepAfterMin = prefs.getUShort("deepAfter", settings.deepAfterMin);
+  // A box that was set up before it ran from a battery (low power after 5 minutes, off after two
+  // hours) gets the battery's times once; what the app sets after that stays.
+  if (prefs.getUChar("powerV", 0) < 2) {
+    settings.napAfterMin = 1;
+    settings.deepAfterMin = 5;
+    prefs.putUShort("napAfter", settings.napAfterMin);
+    prefs.putUShort("deepAfter", settings.deepAfterMin);
+    prefs.putUChar("powerV", 2);
+  }
+  settings.offDeep = prefs.getBool("offDeep", settings.offDeep);
+  settings.napLookMs = prefs.getUShort("napLook", settings.napLookMs);
   settings.paired = prefs.getBool("paired", false);
   if (prefs.isKey("name")) prefs.getString("name", settings.name, sizeof settings.name);
   settings.haveSecret = prefs.getBytes("secret", settings.secret, sizeof settings.secret) == sizeof settings.secret;
@@ -100,6 +114,8 @@ void settingsSave() {
   prefs.putUShort("bedSleep", settings.bedSleepMin);
   prefs.putUShort("napAfter", settings.napAfterMin);
   prefs.putUShort("deepAfter", settings.deepAfterMin);
+  prefs.putBool("offDeep", settings.offDeep);
+  prefs.putUShort("napLook", settings.napLookMs);
   prefs.putBool("paired", settings.paired);
   prefs.putString("name", settings.name);
   settingsDirtyMs = 0;

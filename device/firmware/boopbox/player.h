@@ -19,6 +19,7 @@ uint32_t pausedAtSec = 0;          // where the song was when it was paused
 volatile bool trackEnded = false;  // the library reached the end of the song
 bool audioChatty = false;
 uint32_t sleepAtMs = 0;            // the sleep timer: playing pauses then (0 = no timer)
+uint32_t cardOffMs = 0;            // when a card last left the reader
 
 // A song that is still on its way from the phone is waited for, not skipped: the player task
 // tries it again (from the SD card once it has landed there, else from the phone) until it
@@ -142,8 +143,17 @@ void waitForTrack(int i, uint32_t atSec) {
   linkSendState();
 }
 
+// Keeps the loaded card's place on the SD card, if it is a card that continues (lift.h).
+void placeKeep() {
+  if (!trackLoaded || !playingCard[0]) return;
+  liftRuleFor(playingCard);
+  if (lift.again != AGAIN_CONTINUE) return;
+  placeWrite(playingCard, trackIndex, trackWaiting ? resumeAtSec : trackPaused ? pausedAtSec : audio.getAudioCurrentTime());
+}
+
 void playerStop() {
   PlayerGuard g;
+  placeKeep();
   audio.stopSong();
   trackLoaded = false;
   trackPaused = false;
@@ -157,25 +167,30 @@ void playerStop() {
   linkSendState();
 }
 
-// Starts tracks[i], or the next one that can be opened. False = nothing left to play.
-bool startTrack(int i) {
+// Starts tracks[i] (`atSec` seconds into it), or the next one that can be opened. False = nothing
+// left to play.
+bool startTrack(int i, uint32_t atSec = 0) {
   audio.stopSong();
   audio.loop();  // lets the library hand over anything it still had to say about the old song
   trackWaiting = false;
   trackFromPhone = false;
   resumeAtSec = seekWhenReadySec = heardSec = heardOfSec = 0;
-  for (; i < (int)tracks.size(); i++) {
-    if (openTrack(i, 0)) {
+  for (; i < (int)tracks.size(); i++, atSec = 0) {
+    if (openTrack(i, atSec)) {
       trackIndex = i;
       trackLoaded = true;
       trackPaused = false;
       Serial.printf("play: %s (%d of %d)%s\n", tracks[i].c_str(), i + 1, (int)tracks.size(), trackFromPhone ? ", from the phone" : "");
+      if (playingCard[0]) {  // a card that continues: its place is kept song by song
+        liftRuleFor(playingCard);
+        if (lift.again == AGAIN_CONTINUE) placeWrite(playingCard, i, atSec);
+      }
       linkSendState();
       return true;
     }
     if (onItsWay(i)) {  // the phone could not be reached this moment, or has only just begun
       trackPaused = false;
-      waitForTrack(i, 0);
+      waitForTrack(i, atSec);
       return true;
     }
     Serial.printf("play: can't play %s, skipping it\n", tracks[i].c_str());
@@ -183,6 +198,7 @@ bool startTrack(int i) {
   trackLoaded = false;
   trackPaused = false;
   trackFromPhone = false;
+  if (playingCard[0]) placeForget(playingCard);  // played to its end: next time from the beginning
   Serial.println("play: the end");
   linkSendState();
   return false;
@@ -194,12 +210,14 @@ void playerPause() {
   if (trackWaiting) {  // nothing is sounding: only remember not to start when the song comes
     pausedAtSec = resumeAtSec;
     trackPaused = true;
+    placeKeep();
     linkSendState();
     return;
   }
   pausedAtSec = audio.getAudioCurrentTime();
   if (audio.isRunning()) audio.pauseResume();
   trackPaused = true;
+  placeKeep();
   linkSendState();
 }
 
@@ -352,13 +370,22 @@ void startSleepTimerIfBedtime() {
 void playerCardOn(const char *uid) {
   PlayerGuard g;
   noteActivity();
-  if (trackLoaded && strcmp(playingCard, uid) == 0) {  // the same card back: carry on
-    if (trackPaused) {
+  if (trackLoaded && strcmp(playingCard, uid) == 0) {  // the same card again
+    // Back within its time to be put back, or after a blink of the reader: it was never away.
+    bool neverAway = liftAtMs != 0 || millis() - cardOffMs < 700;
+    liftAtMs = 0;
+    liftRuleFor(uid);
+    if (lift.again == AGAIN_RESTART && !neverAway) {
+      Serial.println("play: the same card again, starting over");
+      startSleepTimerIfBedtime();
+      startTrack(0);
+    } else if (trackPaused) {
       playerResume();
       Serial.println("play: carrying on");
     }
     return;
   }
+  placeKeep();  // (of the card that was loaded until now, if it is one that continues)
   if (incoming.active && strcmp(incoming.uid, uid) == 0) {
     // The phone is in the middle of sending this very card (it was lifted and put back, or the
     // reader lost sight of it for a moment): play it, each song from wherever it is by now.
@@ -381,7 +408,17 @@ void playerCardOn(const char *uid) {
     strlcpy(playingCard, uid, sizeof playingCard);
     Serial.printf("card %s: %d song(s)%s\n", uid, (int)tracks.size(), complete ? "" : " so far");
     startSleepTimerIfBedtime();
-    startTrack(0);
+    // A card that continues picks up where it stopped, whatever played in between (lift.h).
+    int song = 0;
+    uint32_t sec = 0;
+    liftRuleFor(uid);
+    if (lift.again == AGAIN_CONTINUE && placeRead(uid, song, sec) && song < (int)tracks.size()) {
+      Serial.printf("card %s: carrying on at song %d, %u s in\n", uid, song + 1, (unsigned)sec);
+    } else {
+      song = 0;
+      sec = 0;
+    }
+    startTrack(song, sec);
   } else {
     Serial.printf("card %s: not on the SD card%s\n", uid, linkReady() ? ", asking the phone" : " and no phone is connected");
     // whatever was paused stays loaded, for when its own card comes back
@@ -401,7 +438,7 @@ void playerCardOn(const char *uid) {
 void playerCardOff() {
   PlayerGuard g;
   askedCard[0] = 0;
-
+  cardOffMs = millis();
   // Only the card whose songs are loaded matters (cardOnReader is still the card that went).
   if (trackLoaded && playingCard[0] && strcmp(cardOnReader, playingCard) == 0) {
     liftRuleFor(playingCard);
