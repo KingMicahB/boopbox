@@ -9,8 +9,9 @@
 //   A card's songs live in /cards/<UID>/ on the SD card (UID = the card's own number, in capital
 //   hex with no spaces, the same as the phone app shows it). They play in name order.
 //   Card on the reader      -> plays from the first song
-//   Card taken away         -> pause
-//   Same card back          -> carries on where it stopped; another card starts from its beginning
+//   Card taken away         -> stop, pause or keep playing, as the phone app says for that card
+//                              (lift.h); a card the app said nothing about pauses
+//   Same card back          -> carries on where it paused; another card starts from its beginning
 //   A card the box has not got -> the box asks the phone for it over Bluetooth. The phone
 //                              answers with where the songs can be had, the box plays the first
 //                              one from the phone at once, and the phone copies the whole card
@@ -144,6 +145,7 @@ extern volatile bool deepSleepWanted, readerParked;
 #include "settings.h"
 #include "sdcard.h"
 #include "codec.h"
+#include "lift.h"
 #include "player.h"
 #include "knobs.h"
 #include "hotspot.h"

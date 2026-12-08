@@ -401,7 +401,27 @@ void playerCardOn(const char *uid) {
 void playerCardOff() {
   PlayerGuard g;
   askedCard[0] = 0;
-  if (trackLoaded && !trackPaused && playingCard[0]) {
+
+  // Only the card whose songs are loaded matters (cardOnReader is still the card that went).
+  if (trackLoaded && playingCard[0] && strcmp(cardOnReader, playingCard) == 0) {
+    liftRuleFor(playingCard);
+    if (lift.mode == LIFT_KEEP) Serial.println("play: carries on without its card");
+    else liftAtMs = (millis() + lift.graceSec * 1000UL) | 1;  // see serviceLift
+  }
+}
+
+// The playing card was taken away and the time to put it back is up: do what the app chose for
+// it (lift.h). Called by the player task all the time.
+void serviceLift() {
+  if (!liftAtMs || (int32_t)(millis() - liftAtMs) < 0) return;
+  liftAtMs = 0;
+  if (!trackLoaded || !playingCard[0]) return;
+  if (strcmp(cardOnReader, playingCard) == 0) return;  // it is back, or another card plays by now
+  liftRuleFor(playingCard);  // (asked again: the phone may have said something else meanwhile)
+  if (lift.mode == LIFT_STOP) {
+    Serial.println("play: stopped (its card was taken away)");
+    playerStop();
+  } else if (lift.mode == LIFT_PAUSE && !trackPaused) {
     playerPause();
     Serial.println("play: paused (the same card carries on, another starts over)");
   }
@@ -573,6 +593,7 @@ void playerTask(void *) {
     {
       PlayerGuard g;
       applyCardChange();
+      serviceLift();
       if (millis() - knobsMs > 30) {
         knobsMs = millis();
         serviceKnobs();

@@ -5,7 +5,8 @@ The sketch in `boopbox/` runs on the ESP32 Audio Kit V2.2 wired as in [the wirin
 
 | | File |
 |---|---|
-| A card on the reader plays its folder on the SD card, lifting it pauses | `player.h`, `reader.h` |
+| A card on the reader plays its folder on the SD card | `player.h`, `reader.h` |
+| Lifting a card stops, pauses or keeps playing, as the app says for that card | `lift.h`, `player.h` |
 | Knob 1 = volume, knob 2 = next song / back | `knobs.h` |
 | Bluetooth link to the phone app: state, playback, volume, bedtime, sleep timer | `link.h` |
 | Hotspot, open only while the phone sends songs; the file server on it | `hotspot.h`, `http.h` |

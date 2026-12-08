@@ -37,6 +37,9 @@
 //                                                       has landed it can be played from base + name
 //   {"c":"done","uid":"04A1B2C3"}                       all of it has been sent
 //   {"c":"nocard","uid":"04A1B2C3"}                     the phone has nothing for that card
+//   {"c":"lift","uid":"04A1B2C3","mode":"stop","grace":3}   what taking that card away does: "stop",
+//                                                       "pause" or "keep" (playing), after that many
+//                                                       seconds to put it back (lift.h)
 // Box to phone:
 //   {"e":"card","uid":"04A1B2C3","have":0}              a card was put on that the box has not got
 //                                                       (have 1: only part of it)
@@ -287,6 +290,9 @@ void linkHandle(const String &m) {
   } else if (c == "done") {
     playerIncomingDone(jsonStr(m, "uid").c_str());
     linkReply(m, true, "");
+  } else if (c == "lift") {
+    PlayerGuard g;
+    linkReply(m, liftSet(jsonStr(m, "uid").c_str(), jsonStr(m, "mode"), jsonNum(m, "grace", 0)), "not a card and stop, pause or keep");
   } else if (c == "nocard") {
     Serial.printf("card %s: the phone has nothing for it\n", jsonStr(m, "uid").c_str());
     playerAnswered(jsonStr(m, "uid").c_str(), false);

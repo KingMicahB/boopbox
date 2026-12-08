@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
@@ -137,6 +138,15 @@ class BoxManager(private val app: BoopBoxApp) {
         store.box.value?.let { link.open(it) }
         scope.launch {
             app.settings.settings.map(::boxSettings).distinctUntilChanged().collect { if (link.signedIn.value) say(it) }
+        }
+        scope.launch {
+            // What lifting a card off the box does is chosen per card in the app: the box is told for the card it
+            // has on it or playing, and again whenever that choice changes (the box keeps it with the card's songs).
+            val onBox = _state.map { listOfNotNull(it?.cardOnReader, it?.playingUid).filter(String::isNotEmpty).distinct() }.distinctUntilChanged()
+            combine(link.signedIn, onBox, app.cards.cards, app.settings.settings) { signedIn, uids, cards, s ->
+                if (!signedIn) emptyList()
+                else uids.mapNotNull { uid -> cards.firstOrNull { it.uid == uid }?.let { BoxSend.liftCommand(it, s) } }
+            }.distinctUntilChanged().collect { rules -> rules.forEach { say(it) } }
         }
     }
 
@@ -457,11 +467,14 @@ class BoxManager(private val app: BoopBoxApp) {
                         say(buildJsonObject { put("c", "state") })
                     }
                 }
+
                 // (A book that was cut into its chapters has them as files now: no chapter marks to send along.)
                 val marks = if (card.sourceType == SourceType.LOCAL_FILE && tracks.size > 1) emptyList() else card.chapters.map { it.startMs to it.title }
                 BoxSend.sync(over, card.uid, name, tracks, marks) {
                     _sending.value = BoxSending(name, it)
                 }
+                // (After the files: sending clears the card's folder of everything else.)
+                over.command(BoxSend.liftCommand(card, app.settings.settings.value).toString())
                 mark("all copied")
                 takeStateFrom(over.command(buildJsonObject {
                     put("c", "done")

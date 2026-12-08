@@ -6,6 +6,7 @@ import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
 import com.cardplayer.BoopBoxApp
 import com.cardplayer.R
+import com.cardplayer.data.AppSettings
 import com.cardplayer.data.Card
 import com.cardplayer.data.SourceType
 import com.cardplayer.util.MediaScan
@@ -105,6 +106,22 @@ object BoxSend {
 
     /** What the box calls a card's songs: "001.mp3", "002.m4a"… (digits as the box reads them, whatever the phone's language). */
     fun fileNames(tracks: List<Track>): List<String> = tracks.mapIndexed { i, t -> "%03d.%s".format(java.util.Locale.ROOT, i + 1, t.extension) }
+
+    /**
+     * What lifting [card] off the box does, in the box's words (link.h, `{"c":"lift"}`): the same choice as for
+     * lifting it off the phone (the card's own, else the app's default, or the "for all cards" override), with
+     * the same time to put it back.
+     */
+    fun liftCommand(card: Card, settings: AppSettings): JsonObject = buildJsonObject {
+        put("c", "lift")
+        put("uid", card.uid)
+        put("mode", when (card.removedMode(settings)) {
+            "stop" -> "stop"
+            "pause" -> "pause"
+            else -> "keep"
+        })
+        put("grace", settings.cardRemovedGraceSeconds.coerceIn(0, 30))
+    }
 
     private const val CARD_FILE = "card.json"
     /** Folder in the cache for copies of files whose length the phone wouldn't tell. */
