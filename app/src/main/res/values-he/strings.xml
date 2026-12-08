@@ -18,15 +18,14 @@
     <string name="common_not_now">לא עכשיו</string>
     <string name="common_more_info">מידע נוסף</string>
     <string name="settings_grip_short">מתעלם מידיים נחות</string>
-    <string name="settings_group_player">נגן</string>
-    <string name="settings_group_card_lifted">כשמרימים כרטיס</string>
+    <string name="settings_group_card_lifted">כשמרימים כרטיס מהטלפון</string>
     <string name="settings_group_lock">נעילות</string>
     <string name="settings_group_touch">מגע</string>
     <string name="settings_group_look">מראה</string>
     <string name="settings_bedtime_use">שימוש בשעות שינה</string>
     <string name="settings_bedtime_card_sleep_title">טיימר שינה בכל הצמדה</string>
     <string name="settings_night_light_colour">צבע</string>
-    <string name="settings_card_removed_grace_title">החזרה בתוך %1$d שנ׳</string>
+    <string name="settings_card_removed_grace_title">זמן להחזיר את הכרטיס: %1$d שנ׳</string>
 
     <!-- Source types and podcast modes (SourceType / PodcastMode in Models.kt) -->
     <string name="source_local_file">קובץ בטלפון הזה</string>
@@ -52,9 +51,9 @@
     <string name="player_sleep_minutes">🌙 %1$d דק׳</string>
     <string name="player_sleep_soon">🌙 עוד רגע</string>
 
-    <!-- PlayerScreen: grown-up gear -->
-    <string name="player_gear_tap">הגדרות למבוגרים (הקשה)</string>
-    <string name="player_gear_double_tap">הגדרות למבוגרים (הקשה כפולה)</string>
+    <!-- PlayerScreen: settings gear -->
+    <string name="player_gear_tap">הגדרות (הקשה)</string>
+    <string name="player_gear_double_tap">הגדרות (הקשה כפולה)</string>
 
     <!-- PlayerScreen: NFC banner -->
     <string name="player_nfc_missing">הטלפון הזה לא כולל NFC, ולכן אי אפשר לקרוא כרטיסים</string>
@@ -91,7 +90,7 @@
     <string name="settings_play_now">נגן עכשיו</string>
 
     <!-- SettingsScreen: top bar, add button, edit prompt -->
-    <string name="settings_title">הגדרות למבוגרים</string>
+    <string name="settings_title">הגדרות</string>
     <string name="settings_back_to_player">חזרה לנגן</string>
     <string name="settings_back_to_settings">חזרה להגדרות</string>
     <string name="settings_add_card">הוספת כרטיס</string>
@@ -103,9 +102,9 @@
     <string name="settings_section_cards_title">כרטיסים</string>
     <string name="settings_section_cards_blurb">הכרטיסים שלכם: הוספה ועריכה</string>
     <string name="settings_section_playback_title">ניגון</string>
-    <string name="settings_section_playback_blurb">הגבלת עוצמה, המשך מאיפה שעצרנו, הרמת כרטיס, אפליקציות אחרות</string>
-    <string name="settings_section_safety_title">בטיחות לפעוטות</string>
-    <string name="settings_section_safety_blurb">נעילת ילדים, קוד PIN, הגנה מאחיזה</string>
+    <string name="settings_section_playback_blurb">מה קורה כשמצמידים כרטיס, מרימים אותו או כשהוא פותח אפליקציה אחרת</string>
+    <string name="settings_section_safety_title">בטיחות ומגבלות</string>
+    <string name="settings_section_safety_blurb">הגבלת עוצמה, נעילת אפליקציה, קוד PIN, הגנה מאחיזה</string>
     <string name="settings_section_bedtime_title">שעת שינה וטיימר</string>
     <string name="settings_section_bedtime_blurb">טיימר שינה, שעות שינה, אור לילה</string>
     <string name="settings_section_look_title">מראה ומסך המתנה</string>
@@ -123,12 +122,10 @@
         <item quantity="many">%1$d כרטיסים</item>
         <item quantity="other">%1$d כרטיסים</item>
     </plurals>
-    <string name="settings_status_volume_off">הגבלת עוצמה כבויה</string>
     <string name="settings_status_volume_limit">הגבלת עוצמה %1$d%%</string>
-    <string name="settings_status_child_lock_on">נעילת ילדים פעילה</string>
-    <string name="settings_status_new_cards_stop">כרטיסים חדשים: הרמה = עצירה</string>
-    <string name="settings_status_new_cards_pause">כרטיסים חדשים: הרמה = השהיה</string>
-    <string name="settings_status_new_cards_keep">כרטיסים חדשים: הרמה = המשך ניגון</string>
+    <string name="settings_status_child_lock_on">נעילת אפליקציה פעילה</string>
+    <string name="settings_status_password_on">הוגדרה סיסמה</string>
+    <string name="settings_status_password_off">אין סיסמה</string>
     <string name="settings_status_sleep_running">טיימר שינה פועל</string>
     <string name="settings_status_bedtime_hours">שעת שינה %1$s–%2$s</string>
     <string name="settings_status_follows_phone">כמו הטלפון</string>
@@ -137,7 +134,7 @@
     <string name="settings_status_night_light_bedtime">אור לילה בשעת שינה</string>
     <string name="settings_status_all_set">הכול מוכן</string>
     <string name="settings_status_to_fix">%1$d לתיקון</string>
-    <string name="settings_status_help">שליטה, טיפים</string>
+    <string name="settings_status_help">מדריכים, פתרון בעיות</string>
 
     <!-- SettingsScreen: mini player and sleep menu -->
     <string name="settings_mini_sleep_after_song">🌙 אחרי השיר הזה</string>
@@ -169,16 +166,14 @@
     <!-- SettingsScreen: Playback section -->
     <string name="settings_volume_limit_off">הגבלת עוצמה: כבויה</string>
     <string name="settings_volume_limit_percent">הגבלת עוצמה: %1$d%%</string>
-    <string name="settings_same_card_title">אותו כרטיס שוב משהה</string>
-    <string name="settings_default_resume_title">כרטיסים חדשים ממשיכים</string>
-    <string name="settings_default_resume_subtitle">ברירת מחדל לכרטיסים שתוסיפו מעכשיו; אפשר עדיין לשנות כל כרטיס בעורך שלו.</string>
-    <string name="settings_external_apps">Spotify, YouTube, Audible</string>
+    <string name="settings_same_card_title">הצמדה חוזרת של הכרטיס המתנגן משהה אותו</string>
+    <string name="settings_external_apps">כרטיסים שפותחים אפליקציה אחרת</string>
     <string name="settings_return_title">חזרה ל-BoopBox</string>
-    <string name="settings_return_subtitle">חזרה מיידית לא דורשת הרשאה. השהיה (האפליקציה האחרת מוצגת לרגע) דורשת את ההרשאה \"הצגה מעל אפליקציות אחרות\" (ראו הרשאות).</string>
+    <string name="settings_return_subtitle">האפליקציה האחרת מתחילה לנגן, ואז BoopBox חוזר לקדמת המסך, כך שעל המסך מופיעה תמונת הכרטיס ולא האפליקציה האחרת. חזרה אחרי השהיה דורשת את ההרשאה \"הצגה מעל אפליקציות אחרות\" (ראו הרשאות).</string>
     <string name="settings_return_now">חזרה מיידית (מומלץ)</string>
     <string name="settings_return_after">חזרה אחרי %1$d שניות</string>
-    <string name="settings_stop_autoplay_title">עצירת ניגון אוטומטי</string>
-    <string name="settings_stop_autoplay_subtitle">האפליקציות האלה ממשיכות לנגן שירים אחרים בעצמן. כשיש גישה להתראות, BoopBox משהה אותן ברגע שהן עוברות מהשיר שעל הכרטיס.</string>
+    <string name="settings_stop_autoplay_title">עצירה כשהשיר של הכרטיס נגמר</string>
+    <string name="settings_stop_autoplay_subtitle">האפליקציות האלה ממשיכות לשירים אחרים בעצמן. BoopBox משהה אותן כשזה קורה. דורש גישה להתראות (ראו הרשאות).</string>
     <string name="settings_keep_screen_on">המסך נשאר דולק</string>
     <string name="settings_yoto_title">חשבון Yoto</string>
     <string name="settings_yoto_connected">מחובר ל-Yoto</string>
@@ -214,8 +209,8 @@
         <item quantity="other">מורידים %1$d כרטיסים… בשימוש: %2$s MB</item>
     </plurals>
 
-    <!-- SettingsScreen: Toddler safety section -->
-    <string name="settings_child_lock_title">נעילת ילדים</string>
+    <!-- SettingsScreen: Safety & limits section -->
+    <string name="settings_child_lock_title">נעילת אפליקציה</string>
     <string name="settings_child_lock_subtitle">כפתורי הבית, החזרה והאפליקציות האחרונות מפסיקים לפעול. בפעם הראשונה Android יבקש מכם לאשר. כרטיסי Spotify / YouTube משחררים את ההצמדה בזמן שהאפליקציה האחרת נפתחת.</string>
     <string name="settings_unpin_now">שחרור הנעילה עכשיו</string>
     <string name="settings_gear_taps_title">כפתור גלגל השיניים</string>
@@ -226,18 +221,15 @@
     <string name="settings_password_off">כבוי. כל מי שמקיש על גלגל השיניים נכנס.</string>
     <string name="settings_password_change">שינוי קוד PIN</string>
     <string name="settings_password_set">הגדרת קוד PIN</string>
-    <string name="settings_card_removed_override_title">כל הכרטיסים</string>
-    <string name="settings_card_removed_override_none">לפי כל כרטיס</string>
+    <string name="settings_card_removed_override_title">לכל הכרטיסים</string>
+    <string name="settings_card_removed_override_none">כל כרטיס מחליט</string>
     <string name="settings_car_card_lift_title">ממשיך לנגן ברכב</string>
     <string name="settings_car_card_lift_subtitle">כשהטלפון מחובר ל-Android Auto, כרטיס שמחליק מהטלפון לא עוצר את המוזיקה.</string>
     <string name="car_tab_cards">כרטיסים</string>
     <string name="car_tab_songs">שירים ופרקים</string>
-    <string name="settings_card_removed_title">כרטיסים חדשים</string>
-    <string name="settings_card_removed_hint">לכל כרטיס יש בחירה משלו בהגדרות שלו (למשל ספרי שמע נעצרים, מוזיקה ממשיכה לנגן). זה מה שכרטיסים חדשים מתחילים איתו.</string>
     <string name="settings_card_removed_stop">עצירה</string>
-    <string name="settings_card_removed_pause">השהיה</string>
     <string name="settings_card_removed_keep">המשך ניגון</string>
-    <string name="settings_card_removed_grace">כרטיסים שעוצרים או משהים ממשיכים לנגן %1$d שניות אחרי שמרימים אותם. אם מחזירים את הכרטיס בזמן, הניגון ממשיך.</string>
+    <string name="settings_card_removed_grace">כרטיס שהחליק ממשיך לנגן במשך הזמן הזה. אם מחזירים אותו בזמן, לא קורה כלום.</string>
     <string name="settings_gate_title">הקשה כפולה להגדרת כרטיס</string>
     <string name="settings_grip_title">הגנה מאחיזה</string>
     <string name="settings_grip_body">מתעלמת מידיים שרק מחזיקות את הטלפון: אצבעות סביב הקצוות, אצבעות שנחות על המסך, כפות ידיים והחלקות. ברמה חזקה צריך גם להחזיק את התמונה זמן ארוך יותר כדי לעצור, והדילוג איטי יותר.</string>
@@ -245,8 +237,8 @@
     <string name="settings_grip_strong">חזקה</string>
     <string name="settings_picture_only_title">רק התמונה פעילה</string>
     <string name="settings_picture_only_subtitle">מכבה את חזק יותר / שקט יותר / דילוג במסך הנגן. הקישו על התמונה כדי לנגן או להשהות; כפתורי העוצמה של הטלפון ממשיכים לפעול.</string>
-    <string name="settings_scrub_title">גרירה לדילוג בשיר</string>
-    <string name="settings_scrub_subtitle">גוררים ימינה כדי להתקדם ושמאלה כדי לחזור; הקפיצה קורית כשמרימים את האצבע. החלקה למעלה תוך כדי גרירה = מהר יותר, למטה = עדין יותר. הטלה מהירה, כף יד או אצבע שנייה מבטלות.</string>
+    <string name="settings_scrub_title">גרירה לצדדים כדי לזוז בתוך השיר</string>
+    <string name="settings_scrub_subtitle">במסך הנגן: ימינה קדימה, שמאלה אחורה, והשיר קופץ כשמרימים את האצבע. גרירה גבוה יותר מזיזה מהר יותר, נמוך יותר בצעדים קטנים.</string>
     <string name="settings_flash_title">הבהוב בהקשה</string>
     <string name="settings_flash_subtitle">חם = חזק יותר, כחול = שקט יותר, טורקיז = דילוג, לבן = ניגון/השהיה.</string>
     <string name="settings_buzz_title">רטט בהקשה</string>
@@ -255,7 +247,7 @@
     <string name="settings_sleep_state_after_song">טיימר שינה: אחרי השיר הזה</string>
     <string name="settings_sleep_state_left">טיימר שינה: נותרו %1$d דק׳ ו-%2$d שנ׳</string>
     <string name="settings_sleep_state_off">טיימר שינה: כבוי</string>
-    <string name="settings_sleep_hint">הקול נחלש בהדרגה ב-20 השניות האחרונות ואז הניגון מושהה. הפעוט רואה ירח קטן בנגן.</string>
+    <string name="settings_sleep_hint">הקול נחלש בהדרגה ב-20 השניות האחרונות ואז הניגון מושהה. בנגן מופיע ירח קטן.</string>
     <string name="settings_song_end">סוף השיר</string>
     <string name="settings_bedtime_hours">שעות שינה</string>
     <string name="settings_bedtime_hours_hint">הגבלת עוצמה שקטה יותר, טיימר שינה אוטומטי ואור לילה בין השעות האלה.</string>
@@ -322,18 +314,23 @@
     <string name="setup_later_hint">אפשר לשנות כל אחת מאלה מאוחר יותר בהגדרות ← הרשאות.</string>
 
     <!-- SettingsScreen: Help section -->
-    <string name="settings_help_player_title">נגן</string>
-    <string name="settings_help_player_body">הקשה באמצע = ניגון / השהיה. החזקה באמצע = עצירה. למעלה = חזק יותר, למטה = שקט יותר. ימין = השיר הבא, שמאל = השיר הקודם. בכרטיסים עם שיר אחד ימין / שמאל לא עושים כלום.</string>
-    <string name="settings_help_cards_title">כרטיסים</string>
-    <string name="settings_help_cards_body">כל דבר עם NFC מתאים: מדבקות NTAG ריקות, כרטיסי מפתח ישנים של מלונות, Amiibo, כרטיסי תחבורה. נעשה שימוש רק במזהה של הכרטיס, אלא אם בוחרים \"כתיבה לכרטיס\" כדי לשתף אותו.</string>
-    <string name="settings_help_pictures_title">תמונות</string>
-    <string name="settings_help_pictures_body">לכל שיר יש תמונה משלו: עטיפת אלבום, סמל פיקסלים מ-yotoicons.com או יצור פיקסלים שנוצר אוטומטית. בוחרים אותן לכל קטע בעורך הכרטיס.</string>
-    <string name="settings_help_songs_title">שירים בקובץ או בסרטון אחד</string>
-    <string name="settings_help_songs_body">כרטיסי קובץ: \"חלוקה לשירים\" מוצאת את ההפסקות. כרטיסי YouTube: הפרקים של הסרטון או רשימת השירים שבתיאור נקראים אוטומטית.</string>
-    <string name="settings_help_apps_title">Spotify / YouTube / Audible</string>
-    <string name="settings_help_apps_body">הן נפתחות באפליקציה שלהן; BoopBox חוזר לחזית ושולט בהן. YouTube (ו-YouTube Music החינמי) נעצר כשהאפליקציה שלו לא על המסך. ב-Audible הספר נפתח ו-BoopBox לוחץ על ניגון; אם הוא לא מתחיל, לחצו על ניגון פעם אחת ב-Audible.</string>
-    <string name="settings_help_gear_title">איך מגיעים לכאן</string>
-    <string name="settings_help_gear_body">הקישו פעמיים על גלגל השיניים הדהוי בפינה העליונה של הנגן. כשנעילת הילדים פעילה, זו הדרך היחידה לצאת.</string>
+    <!-- Help → Troubleshooting -->
+    <string name="diag_title">פתרון בעיות</string>
+    <string name="diag_info">משהו לא עובד כמו שצריך? שלחו דוח למי שעוזר לכם. הוא כולל את דגם הטלפון וגרסת האנדרואיד, את ההגדרות של BoopBox, את שמות הכרטיסים ואת 100 הפעולות האחרונות של האפליקציה (כרטיסים שהונחו והורמו, ניגון שהתחיל ונעצר). הוא נשאר בטלפון עד שתשלחו אותו.</string>
+    <string name="diag_send_report">שליחת דוח</string>
+    <string name="diag_send_report_note">פרטי הטלפון, ההגדרות והאירועים האחרונים, כקובץ טקסט</string>
+    <string name="diag_show_report">הצגת הדוח</string>
+    <plurals name="diag_events">
+        <item quantity="one">אירוע אחד נרשם</item>
+        <item quantity="two">שני אירועים נרשמו</item>
+        <item quantity="many">%1$d אירועים נרשמו</item>
+        <item quantity="other">%1$d אירועים נרשמו</item>
+    </plurals>
+    <string name="diag_clear">מחיקת האירועים</string>
+    <string name="diag_cleared">האירועים נמחקו</string>
+    <string name="diag_close">סגירה</string>
+    <string name="diag_report_subject">דוח פתרון בעיות של BoopBox</string>
+    <string name="diag_send_failed">לא הצלחנו לשלוח את הדוח: %1$s</string>
 
     <!-- ==== 30_editor.he.xml ==== -->
     <!-- Card editor: card types (Category enum) -->
@@ -345,6 +342,8 @@
     <string name="editor_cat_audible_hint">קישור לספר באפליקציית Audible</string>
     <string name="editor_cat_podcast">פודקאסט</string>
     <string name="editor_cat_podcast_hint">כתובת של עדכון RSS</string>
+    <string name="editor_cat_recording">הקלטה משלכם</string>
+    <string name="editor_cat_recording_hint">סיפור בקול, שיר, הודעה מסבתא: מקליטים במיקרופון של הטלפון הזה</string>
     <string name="editor_cat_file_hint">MP3, M4B, FLAC, OGG, סרטון… כל מה שהטלפון יודע לנגן</string>
     <string name="editor_cat_folder_hint">מנגן כל קובץ שמע בתיקייה, לפי סדר השמות</string>
     <string name="editor_cat_playlist">רשימת השמעה</string>
@@ -352,6 +351,20 @@
     <string name="editor_cat_yoto_hint">כרטיס מספריית Yoto שלכם: Yoto Daily, כרטיסים שנקנו, Yoto Club</string>
     <string name="editor_cat_stream">שידור שמע</string>
     <string name="editor_cat_stream_hint">כתובת ישירה של MP3 / שידור</string>
+    <string name="editor_kind_link">קישור</string>
+    <string name="editor_kind_link_hint">Spotify, YouTube, Netflix, Audible, פודקאסט או שידור רדיו: מדביקים את הקישור ו-BoopBox מבין לבד את השאר</string>
+    <string name="editor_kind_phone">בטלפון הזה</string>
+    <string name="editor_kind_phone_hint">קובץ, שירים בסדר שתבחרו, תיקייה או ספר שמע שהורד</string>
+    <string name="editor_kind_record">הקלטה</string>
+    <string name="editor_kind_yoto">Yoto</string>
+    <string name="editor_paste_any">הדביקו קישור</string>
+    <string name="editor_link_plays_as">מתנגן בתור</string>
+    <string name="editor_plays_as_value">מתנגן בתור: %1$s</string>
+    <string name="editor_phone_choose_files">בחירת קבצים</string>
+    <string name="editor_phone_choose_folder">בחירת תיקייה</string>
+    <string name="editor_phone_note">קובץ אחד מתנגן לבד; בוחרים כמה והם הופכים לרשימת השמעה שאפשר לסדר.</string>
+    <string name="editor_is_audiobook">זה ספר שמע</string>
+    <string name="editor_is_audiobook_note">ממשיך מאיפה שעצר ומציג את פרקי הספר</string>
 
     <!-- Card editor: default titles stored with the card -->
     <string name="editor_default_song_title">שיר</string>
@@ -384,6 +397,7 @@
     <!-- Card editor: preview -->
     <string name="editor_untitled">כרטיס ללא שם</string>
     <string name="editor_card_id">מזהה כרטיס %1$s</string>
+    <string name="editor_no_card_yet">נשמר לאחר כך: עדיין לא על כרטיס</string>
     <string name="editor_read_from_shared">נקרא מכרטיס משותף. שמרו אותו כדי שיישאר.</string>
     <string name="editor_sticker_cd">מדבקת הכרטיס. פותחת את יוצר המדבקות.</string>
     <string name="sticker_maker_title">יוצר המדבקות</string>
@@ -445,7 +459,6 @@
 
     <!-- Card editor: what should it play -->
     <string name="editor_section_play">מה הכרטיס ינגן?</string>
-    <string name="editor_card_type">סוג כרטיס</string>
     <string name="editor_paste_link">הדביקו קישור (באפליקציה: שיתוף ← העתקת קישור)</string>
     <string name="editor_paste_video">הדביקו קישור מ-Netflix או מ-Disney+ (שיתוף ← העתקת קישור)</string>
     <string name="editor_video_unknown">זה לא קישור של Netflix או Disney+</string>
@@ -463,7 +476,7 @@
     <string name="editor_trim">חיתוך השיר הזה</string>
     <string name="editor_trim_remove">ניגון הכול</string>
     <string name="editor_trim_end">הסוף</string>
-    <string name="editor_skip_needs_access">כדי לדלג בין השירים צריך גישה להתראות (בהגדרות למבוגרים).</string>
+    <string name="editor_skip_needs_access">כדי לדלג בין השירים צריך גישה להתראות (בהגדרות).</string>
     <string name="editor_audible_note">אי אפשר להפעיל את Audible בעזרת קישור, ולכן אפליקציית BoopBox פותחת את הספר ולוחצת על ניגון במקומכם. אם הוא לא מתחיל, לחצו פעם אחת על ניגון ב-Audible; מכאן והלאה הכרטיס ימשיך אותו.</string>
 
     <!-- Card editor: podcast -->
@@ -480,9 +493,7 @@
     <string name="editor_episode_load_feed">טענו את העדכון כדי לבחור פרק.</string>
 
     <!-- Card editor: file / folder -->
-    <string name="editor_choose_file">בחירת קובץ</string>
     <string name="editor_file_chosen">נבחר קובץ</string>
-    <string name="editor_no_file">עדיין אין קובץ</string>
     <string name="editor_songs_inside">שירים בתוך הקובץ הזה</string>
     <!-- Always 2 or more songs here, so no plural. -->
     <string name="editor_split_done">הקובץ חולק ל-%1$d שירים. הצד הימני והשמאלי של המסך מדלגים ביניהם, ולכל שיר יכולה להיות תמונה משלו.</string>
@@ -490,6 +501,30 @@
     <string name="editor_edit_songs">עריכת השירים</string>
     <string name="editor_split_into_songs">חלוקה או חיתוך</string>
     <string name="editor_remove_split">הסרת הפיצול</string>
+    <!-- "Record it yourself": recording with the phone's microphone in the card editor. -->
+    <string name="editor_rec_start">הקלטה</string>
+    <string name="editor_rec_tip">במקום שקט, כשהטלפון קרוב. אפשר להשהות, להאזין ולהקליט שוב.</string>
+    <string name="editor_rec_no_mic">במכשיר הזה אין מיקרופון להקלטה.</string>
+    <string name="editor_rec_recording">מקליט…</string>
+    <string name="editor_rec_paused">בהשהיה</string>
+    <string name="editor_rec_pause">השהיה</string>
+    <string name="editor_rec_resume">המשך</string>
+    <!-- %1$s = how long the recording is, e.g. 2:15 -->
+    <string name="editor_rec_take">הוקלט: %1$s</string>
+    <string name="editor_rec_take_plain">הוקלט</string>
+    <string name="editor_rec_listen">האזנה</string>
+    <string name="editor_rec_stop_listening">עצירה</string>
+    <string name="editor_rec_again">הקלטה מחדש</string>
+    <string name="editor_rec_again_title">להקליט מחדש?</string>
+    <string name="editor_rec_again_body">ההקלטה החדשה תחליף את הזאת. אחרי שמירת הכרטיס אי אפשר יהיה לשחזר אותה.</string>
+    <string name="editor_rec_nothing">לא הוקלט כלום. נסו שוב.</string>
+    <string name="editor_rec_failed">ההקלטה לא התחילה. ייתכן שאפליקציה אחרת משתמשת במיקרופון.</string>
+    <string name="editor_rec_no_room">אין מספיק מקום בטלפון כדי להקליט.</string>
+    <string name="editor_rec_mic_needed">BoopBox צריך את המיקרופון כדי להקליט. הוא מאזין רק בזמן שמקליטים כאן.</string>
+    <string name="editor_rec_mic_settings">פתיחת הגדרות האפליקציה</string>
+    <string name="editor_rec_busy">קודם סיימו את ההקלטה.</string>
+    <string name="editor_rec_default_name">ההקלטה שלי</string>
+    <string name="editor_rec_trim">חיתוך ההתחלה והסוף</string>
     <plurals name="editor_file_has_chapters">
         <item quantity="one">בקובץ הזה יש סימון פרק אחד משלו.</item>
         <item quantity="two">בקובץ הזה יש %d סימוני פרקים משלו.</item>
@@ -501,8 +536,6 @@
     <!-- ספרי שמע שהורדו -->
     <string name="editor_cat_book">ספר שמע בטלפון הזה</string>
     <string name="editor_cat_book_hint">ספר שהורד: קובץ אחד או תיקייה של פרקים</string>
-    <string name="editor_book_choose_file">קובץ ספר</string>
-    <string name="editor_book_choose_folder">תיקיית ספר</string>
     <string name="editor_book_note">ספרים מוגנים (Audible, Apple Books, Libby) מתנגנים רק באפליקציות שלהם. ספרים שהורדו בלי הגנה וספרי LibriVox עובדים כאן.</string>
     <string name="editor_book_reading">קורא את הספר…</string>
     <plurals name="editor_book_chapters">
@@ -528,11 +561,9 @@
     <string name="editor_book_play_from_cd">לנגן מכאן</string>
     <string name="book_chapter_number">פרק %1$d</string>
     <string name="editor_speed_title">מהירות</string>
-    <string name="editor_speed_note">לאט יותר עוזר לקטנטנים לעקוב אחרי הסיפור.</string>
+    <string name="editor_speed_note">לאט יותר מקל לעקוב אחרי הסיפור.</string>
     <string name="editor_speed_normal">רגיל</string>
-    <string name="editor_choose_folder">בחירת תיקייה</string>
     <string name="editor_folder_chosen">נבחרה תיקייה</string>
-    <string name="editor_no_folder">עדיין אין תיקייה</string>
 
     <!-- Card editor: Yoto -->
     <string name="editor_yoto_signin_note">התחברו פעם אחת עם חשבון ה-Yoto של המשפחה, ואז אפשר יהיה לנגן ב-BoopBox כל דבר מספריית ה-Yoto שלכם, כולל הפרק היומי של Yoto Daily. כרטיסי Yoto אמיתיים לא דורשים התחברות: פשוט הצמידו כרטיס כזה לטלפון כשמסך הנגן פתוח.</string>
@@ -576,23 +607,21 @@
 
     <!-- Card editor: fetching, replay behaviour, lifted off, sleep -->
     <string name="editor_fetching">מביאים פרטים…</string>
-    <string name="editor_resume_continue">להמשיך מהמקום שבו עצרנו (ספרי שמע, פודקאסטים)</string>
-    <string name="editor_resume_restart">להתחיל מההתחלה (שירים, אלבומים)</string>
-    <string name="editor_shuffle">ערבוב</string>
-    <string name="editor_sleep_note">לסיפורי לילה טוב: הצליל נחלש ומושהה אחרי הזמן הזה, בכל פעם שמצמידים את הכרטיס. כבוי = חל רק הטיימר של שעות השינה.</string>
+    <string name="editor_shuffle">ערבוב השירים</string>
+    <string name="editor_sleep_note">לסיפורי לילה טוב: בכל פעם שמצמידים את הכרטיס, הצליל נחלש ומושהה אחרי הזמן הזה.</string>
     <string name="editor_sleep_off">כבוי</string>
-    <string name="editor_tap_again_short">בהצמדה חוזרת</string>
+    <string name="editor_tap_again_short">בהצמדה הבאה</string>
     <string name="editor_resume_continue_short">להמשיך</string>
     <string name="editor_resume_restart_short">מההתחלה</string>
     <string name="editor_lifted_short">כשמרימים מהטלפון</string>
-    <string name="editor_sleep_short">טיימר שינה בהצמדה</string>
+    <string name="editor_sleep_short">טיימר שינה לכרטיס הזה</string>
     <!-- Card editor: looks -->
     <string name="editor_name">שם</string>
     <string name="editor_find_picture">חיפוש תמונה</string>
     <string name="editor_change_picture">החלפת תמונה</string>
     <string name="editor_tracks_songs_title">שירים והתמונות שלהם</string>
     <string name="editor_tracks_each_title">תמונה לכל קטע</string>
-    <string name="editor_tracks_note">כדי שהקטנטנים יראו איזה קטע מתנגן. קטעים בלי תמונה משתמשים בעטיפה שבתוך הקובץ או ביצור פיקסלים משלהם.</string>
+    <string name="editor_tracks_note">כך רואים איזה קטע מתנגן. קטעים בלי תמונה משתמשים בעטיפה שבתוך הקובץ או ביצור פיקסלים משלהם.</string>
     <string name="editor_drag_cd">גררו כדי לשנות סדר</string>
     <string name="editor_remove_song_cd">הסרת שיר</string>
     <string name="editor_remove_picture_cd">הסרת תמונה</string>
@@ -605,6 +634,11 @@
     <string name="editor_tag_note">המדבקה אבדה או נשחקה? העבירו את הכרטיס הזה לתג NFC אחר. או העתיקו אותו, כך ששני תגים ינגנו אותו דבר.</string>
     <string name="editor_move_tag">העברה לתג אחר</string>
     <string name="editor_copy_tag">העתקה לתג אחר</string>
+    <!-- Card editor: a card saved for later, with no NFC card of its own yet -->
+    <string name="editor_section_put_on_card">עדיין לא על כרטיס</string>
+    <string name="editor_put_on_card_note">הכרטיס נשמר לאחר כך, ולכן אף כרטיס NFC עדיין לא מנגן אותו. עד אז הוא מתנגן ממדף הכרטיסים (לחיצה ארוכה על הלוגו במסך הבית) ומרשימת הכרטיסים.</string>
+    <string name="editor_put_on_card">לשים על כרטיס</string>
+    <string name="editor_put_waiting">הכרטיס ההוא ינגן את \"%1$s\".</string>
     <string name="editor_section_share">שיתוף הכרטיס</string>
     <string name="editor_share_local_only">אי אפשר לשתף בכרטיס קבצים, תיקיות ורשימות השמעה שנמצאים בטלפון הזה. קישורים, פודקאסטים ושידורים אפשר.</string>
     <string name="editor_share_note">כתיבת פרטי הכרטיס על תג ה-NFC עצמו. מי שיש לו BoopBox יכול אז להצמיד את התג, והכרטיס יתווסף לטלפון שלו אוטומטית. נדרש תג שאפשר לכתוב עליו (מדבקות NTAG213/215/216 מתאימות).</string>
@@ -817,8 +851,8 @@
         <item quantity="other">%1$d קטעים</item>
     </plurals>
     <string name="pending_hold_card">הצמידו כרטיס לטלפון</string>
+    <string name="pending_save_for_later">שמירה לאחר כך</string>
     <string name="pending_will_get">הכרטיס יקבל את השירים האלה והם יתחילו להתנגן</string>
-    <string name="pending_double_tap">הקשה כפולה</string>
     <string name="pending_replace_title">הכרטיס הזה כבר מנגן את \"%1$s\"</string>
     <string name="pending_replace_body">לשים עליו את \"%1$s\" במקום?</string>
     <string name="pending_replace">החלפה</string>
@@ -831,7 +865,7 @@
 
 
     <!-- Settings password dialogs (SettingsLock) -->
-    <string name="lock_title">למבוגרים בלבד</string>
+    <string name="lock_title">ההגדרות נעולות</string>
     <string name="lock_password">קוד PIN</string>
     <string name="lock_wrong_password">קוד PIN שגוי</string>
     <string name="lock_use_letters">סיסמה ישנה עם אותיות? למקלדת המלאה</string>
@@ -846,6 +880,9 @@
     <string name="msg_move_card_in_use">הכרטיס הזה כבר מנגן את \"%1$s\". מחקו קודם את הכרטיס ההוא, או השתמשו בכרטיס אחר.</string>
     <string name="msg_added_from_card">\"%1$s\" נוסף מהכרטיס</string>
     <string name="msg_card_set_up">הכרטיס הוגדר: \"%1$s\"</string>
+    <!-- "Save for later" on a card waiting for an NFC card: kept without one. The second is for phones without the Card Shelf (Plus). -->
+    <string name="msg_saved_for_later">\"%1$s\" נמצא במדף הכרטיסים. לחיצה ארוכה על הלוגו מנגנת אותו.</string>
+    <string name="msg_saved_for_later_list">\"%1$s\" נשמר. תמצאו אותו בהגדרות ← כרטיסים.</string>
     <string name="msg_updated_card">\"%1$s\" עודכן</string>
     <string name="msg_added_card">\"%1$s\" נוסף</string>
     <string name="msg_card_ready">\"%1$s\" מוכן: הצמידו כרטיס חדש</string>
@@ -892,8 +929,8 @@
     <string name="msg_sleep_timer_finished">טיימר השינה הסתיים</string>
     <string name="msg_sleep_song_finished">שינה: השיר הסתיים</string>
     <string name="msg_cant_play_card">אי אפשר לנגן את %1$s: %2$s</string>
-    <string name="msg_need_notification_access">הפעילו גישה להתראות בהגדרות למבוגרים כדי לדלג בין השירים בסרטון הזה.</string>
-    <string name="msg_err_yoto_not_connected">חברו את חשבון Yoto בהגדרות למבוגרים</string>
+    <string name="msg_need_notification_access">הפעילו גישה להתראות בהגדרות כדי לדלג בין השירים בסרטון הזה.</string>
+    <string name="msg_err_yoto_not_connected">חברו את חשבון Yoto בהגדרות</string>
     <string name="msg_err_yoto_unreachable">אי אפשר להתחבר ל-Yoto</string>
     <string name="msg_err_yoto_needs_internet">צריך אינטרנט (שירי Yoto לא נשמרים בטלפון)</string>
     <string name="msg_err_yoto_no_chapters">בכרטיס Yoto הזה אין פרקים לניגון</string>
@@ -998,7 +1035,7 @@
         <item quantity="other">מכין %d מדבקות…</item>
     </plurals>
     <string name="plus_reason_trim">חיתוך ההתחלה והסוף של שיר הוא חלק מ־BoopBox Plus.</string>
-    <string name="plus_reason_general">פתיחת כל הכרטיסים וכל התוספות להורים.</string>
+    <string name="plus_reason_general">פתיחת כל הכרטיסים וכל התוספות.</string>
     <string name="plus_includes">מה יש ב־Plus</string>
     <string name="plus_feature_cards">כמה כרטיסים שתרצו</string>
     <string name="plus_feature_split">חלוקת קובץ לשירים, חיתוך התחלה וסוף של שיר, סימון פרקים בספר שמע</string>
@@ -1033,7 +1070,203 @@
     <string name="plus_pretend_subtitle">רק בגרסאות בדיקה, כדי לנסות את שתי הגרסאות.</string>
     <string name="plus_cards_used">%1$d מתוך %2$d כרטיסים חינמיים בשימוש</string>
     <string name="settings_section_plus_title">BoopBox Plus</string>
-    <string name="settings_section_plus_blurb">כרטיסים ללא הגבלה ותוספות להורים</string>
+    <string name="settings_section_plus_blurb">כרטיסים ללא הגבלה ותוספות</string>
     <string name="settings_status_plus_on">פועל, תודה!</string>
     <string name="settings_status_plus_off">גרסה חינמית</string>
+
+    <string name="settings_status_lifted">הרמת כרטיס: %1$s</string>
+    <string name="settings_group_volume">עוצמת קול</string>
+    <string name="settings_volume_limit_info">הכי חזק שאפשר להגביר את BoopBox.</string>
+    <string name="settings_group_while_playing">בזמן שכרטיס מנגן</string>
+    <string name="settings_same_card_info">הצמדה נוספת ממשיכה לנגן. כבוי = הצמדה חוזרת מפעילה את הכרטיס מחדש.</string>
+    <string name="settings_keep_screen_on_info">התמונה נשארת על המסך בזמן הניגון, כדי לראות אותה ולגעת בה.</string>
+    <string name="settings_card_removed_override_info">גובר על הבחירה של כל כרטיס. בחרו \"כל כרטיס מחליט\" כדי לחזור להגדרה של כל כרטיס.\n\nעצירה: הכרטיס מסתיים, והמסך חוזר להמתין לכרטיס. כרטיסים שמוגדרים \"להמשיך\" ממשיכים מאותו מקום כשמקישים אותם שוב.\nהמשך ניגון: שום דבר לא משתנה.</string>
+    <string name="settings_group_new_cards">כרטיסים חדשים מתחילים עם</string>
+    <string name="settings_group_new_cards_info">רק לכרטיסים שתיצרו מעכשיו. כל כרטיס אפשר לשנות בהגדרות שלו.</string>
+    <string name="settings_external_apps_info">Spotify, YouTube, Audible ואחרות מנגנות באפליקציה שלהן.</string>
+    <string name="editor_play_options_title">איך הוא מנגן</string>
+    <string name="editor_play_options_info">אפשר להשאיר כמו שזה. תמיד אפשר לשנות.</string>
+    <string name="editor_resume_info">להמשיך: מהמקום שבו נעצר. מתאים לספרי שמע ולפודקאסטים.\n\nמההתחלה: בכל פעם מהשיר הראשון. מתאים למוזיקה.</string>
+    <string name="editor_lifted_info">עצירה: הרמת הכרטיס מסיימת את הניגון, כמו להוריד תקליט. החזרה תוך כמה שניות ממשיכה; אחרי זה, \"בהצמדה הבאה\" קובע אם להמשיך או להתחיל מההתחלה.\n\nהמשך ניגון: הכרטיס רק מפעיל את המוזיקה, והיא ממשיכה גם בלעדיו.</string>
+    <string name="editor_lifted_overridden">נקבע בהגדרות ← %1$s ל\"%2$s\".</string>
+    <string name="editor_lifted_open_playback">שינוי בניגון</string>
+    <string name="editor_shuffle_info">סדר אחר בכל פעם שמצמידים את הכרטיס.</string>
+    <!-- How do I… guides -->
+    <string name="tour_back">הקודם</string>
+    <string name="tour_next">הבא</string>
+    <string name="tour_done">סיום</string>
+    <string name="tour_end">סגירת המדריך</string>
+    <string name="tour_skip_step">דלגו</string>
+    <string name="tour_skip_part">דלגו על החלק</string>
+    <string name="tour_step_of">שלב %1$d מתוך %2$d</string>
+    <string name="tour_part_of">חלק %1$d מתוך %2$d</string>
+    <string name="tour_your_turn">תורכם. אמשיך ברגע שזה ייעשה.</string>
+    <string name="tour_closed">המדריך נסגר. תמצאו אותו שוב בהגדרות ← עזרה.</string>
+    <string name="tour_no_card_yet">אין לי כרטיס כרגע</string>
+    <string name="tour_plus_preview">תצוגה של Plus · רק מסתכלים</string>
+    <string name="tour_get_plus">לקבלת Plus</string>
+    <string name="tour_maybe_later">אולי אחר כך</string>
+    <string name="tour_show_me">הראו לי</string>
+    <string name="tour_no_thanks">לא תודה</string>
+    <string name="tour_tap">הקישו על \"%1$s\"</string>
+    <string name="tour_turn_on">הפעילו את \"%1$s\"</string>
+    <string name="guides_title">הראו לי איך</string>
+    <string name="guides_intro">הקישו על שאלה, ו־BoopBox ילווה אתכם שלב אחר שלב, על המסכים האמיתיים.</string>
+    <string name="guides_group_start">צעדים ראשונים</string>
+    <string name="guides_group_safe">שומרים על בטיחות</string>
+    <string name="guides_group_yours">להפוך את זה לשלכם</string>
+    <string name="guides_group_bedtime">שעת שינה</string>
+    <string name="guides_group_cards">כרטיסים</string>
+    <string name="guides_done">נצפה</string>
+    <string name="guides_needs_card">קודם צרו כרטיס</string>
+    <string name="guides_new">חדש</string>
+    <string name="guides_plus_title">זו תכונה של Plus</string>
+    <string name="guides_plus_body">אפשר קודם לראות איך זה עובד. שום דבר לא ישתנה.</string>
+    <string name="guide_find">איפה המדריכים?</string>
+    <string name="guide_find_short">ברוכים הבאים</string>
+    <string name="guide_first_card">איך יוצרים את הכרטיס הראשון?</string>
+    <string name="guide_first_card_short">הכרטיס הראשון</string>
+    <string name="guide_player">איך הנגן עובד?</string>
+    <string name="guide_player_short">הנגן</string>
+    <string name="guide_settings">איך נכנסים להגדרות?</string>
+    <string name="guide_settings_short">כניסה להגדרות</string>
+    <string name="guide_safe">איך נותנים את הטלפון לילד בבטחה?</string>
+    <string name="guide_safe_short">מסירה בטוחה</string>
+    <string name="guide_sleep">איך מגדירים טיימר שינה ואור לילה?</string>
+    <string name="guide_sleep_short">טיימר שינה ואור לילה</string>
+    <string name="guide_bedtime_hours">איך מגדירים שעות שינה?</string>
+    <string name="guide_bedtime_hours_short">שעות שינה</string>
+    <string name="guide_pictures">איך נותנים לכל שיר תמונה משלו?</string>
+    <string name="guide_pictures_short">תמונות לשירים</string>
+    <string name="guide_sticker">איך יוצרים מדבקה לכרטיס?</string>
+    <string name="guide_sticker_short">מדבקה לכרטיס</string>
+    <string name="guide_design_sticker">איך מעצבים מדבקה משלי?</string>
+    <string name="guide_design_sticker_short">יוצר המדבקות</string>
+    <string name="guide_share">איך משתפים כרטיס עם המשפחה?</string>
+    <string name="guide_share_short">שיתוף כרטיס</string>
+    <string name="guide_backup">איך מגבים את הכרטיסים?</string>
+    <string name="guide_backup_short">גיבוי</string>
+    <string name="guide_shelf">איך מנגנים כרטיס כשהוא לא איתי?</string>
+    <string name="guide_shelf_short">מדף הכרטיסים</string>
+    <string name="guide_split">איך מפצלים קובץ אחד לשירים?</string>
+    <string name="guide_split_short">פיצול קובץ</string>
+    <string name="gp_password">הגדרת קוד PIN להגדרות</string>
+    <string name="gp_lock">נעילת הטלפון ל-BoopBox בלבד</string>
+    <string name="gp_volume">הגבלת עוצמת קול</string>
+    <string name="gp_grip">התעלמות מידיים שמחזיקות</string>
+    <string name="gs_gear_t">הקישו על גלגל השיניים</string>
+    <string name="gs_gear_b">כך נפתחות ההגדרות.</string>
+    <string name="gs_gear_twice_t">הקישו פעמיים, מהר, על גלגל השיניים</string>
+    <string name="gs_gear_twice_b">שתי הקשות מהירות, כדי שההגדרות לא ייפתחו בטעות.</string>
+    <string name="gs_open_card_t">הקישו על כרטיס כדי לפתוח אותו</string>
+    <string name="gs_find_hello_t">חדשים ב־BoopBox?</string>
+    <string name="gs_find_hello_b">אפשר לעבור יחד על יצירת הכרטיס הראשון. זה לוקח בערך דקה.</string>
+    <string name="gs_find_hello_card">ליצור את הכרטיס הראשון</string>
+    <string name="gs_find_hello_guides">הראו לי את כל המדריכים</string>
+    <string name="gs_find_list_t">כל המדריכים נמצאים כאן</string>
+    <string name="gs_find_list_b">הקישו על שאלה, ואלווה אתכם שלב אחר שלב.</string>
+    <string name="gs_card_choose_t">שתי דרכים ליצור כרטיס</string>
+    <string name="gs_card_choose_b">בחרו אחת. את השנייה אפשר לנסות בכל זמן.</string>
+    <string name="gs_card_choose_make">ליצור כאן, ב־BoopBox</string>
+    <string name="gs_card_choose_share">לשלוח שיר מאפליקציה אחרת</string>
+    <string name="gs_card_make_t">בחרו מה הכרטיס מנגן</string>
+    <string name="gs_card_make_b">הדביקו קישור, בחרו קובץ, הקליטו את עצמכם או השתמשו ב־Yoto.</string>
+    <string name="gs_card_hold_t">הצמידו כרטיס ריק לגב הטלפון</string>
+    <string name="gs_card_hold_b">החזיקו אותו רגע בלי לזוז. לא קורה כלום? הזיזו אותו לאט למעלה ולמטה על הגב.</string>
+    <string name="gs_card_done_t">🎉 הכרטיס עובד!</string>
+    <string name="gs_card_done_b">הצמידו אותו לטלפון בכל פעם שרוצים לנגן. מה עכשיו?</string>
+    <string name="gs_card_done_pictures">לתת לכל שיר תמונה</string>
+    <string name="gs_card_done_sticker">להכין לו מדבקה</string>
+    <string name="gs_card_later_t">אין כרטיס כרגע? לא נורא</string>
+    <string name="gs_card_later_b">הקישו על \"%1$s\". BoopBox ישמור את הכרטיס עד שיהיה לכם על מה לשים אותו.</string>
+    <string name="gs_card_share_t">שלחו שיר מאפליקציה אחרת</string>
+    <string name="gs_card_share_b">1. פתחו את Spotify, YouTube או אפליקציה אחרת.\n2. הקישו על \"שיתוף\" בשיר או בפלייליסט.\n3. בחרו ב־BoopBox.</string>
+    <string name="gs_player_t">מה עושה נגיעה במסך</string>
+    <string name="gs_player_b">כל המסך הוא הכפתור: אין שום דבר קטן שצריך לכוון אליו.</string>
+    <string name="gz_tap">הקשה באמצע: ניגון או השהיה</string>
+    <string name="gz_hold">החזקה באמצע: עצירה</string>
+    <string name="gz_top">למעלה: חזק יותר</string>
+    <string name="gz_bottom">למטה: שקט יותר</string>
+    <string name="gz_sides">ימין: השיר הבא. שמאל: הקודם</string>
+    <string name="gz_slide">גרירה לצדדים: קדימה או אחורה בשיר</string>
+    <string name="gs_settings_in_t">נכנסתם</string>
+    <string name="gs_settings_in_b">כל ההגדרות נמצאות כאן. החץ הזה מחזיר אל הנגן.</string>
+    <string name="gs_safe_pin_b">מעכשיו גלגל השיניים יבקש את הקוד לפני שההגדרות נפתחות.</string>
+    <string name="gs_safe_lock_b">הכפתורים \"בית\", \"חזרה\" ו\"אחרונים\" מפסיקים לעבוד, כך שהטלפון נשאר ב־BoopBox. בפעם הראשונה Android מבקש אישור.</string>
+    <string name="gs_safe_unpin_t">זו הדרך שלכם החוצה</string>
+    <string name="gs_safe_unpin_b">\"%1$s\" מחזיר לכם את הטלפון.</string>
+    <string name="gs_safe_volume_t">גררו כדי לקבוע כמה חזק מותר</string>
+    <string name="gs_safe_volume_b">אי אפשר להגביר מעבר לזה.</string>
+    <string name="gs_safe_grip_t">התחילו עם \"%1$s\"</string>
+    <string name="gs_safe_grip_b">כך BoopBox מתעלם מידיים שרק מחזיקות את הטלפון.</string>
+    <string name="gs_safe_ready_t">אפשר למסור את הטלפון</string>
+    <string name="gs_safe_ready_b">את הכול אפשר לשנות אחר כך בהגדרות ← %1$s.</string>
+    <string name="gs_sleep_timer_t">בחרו כמה זמן לנגן</string>
+    <string name="gs_sleep_timer_b">בסוף הקול נחלש בהדרגה, ואז הניגון מושהה.</string>
+    <string name="gs_sleep_light_t">הדליקו את אור הלילה</string>
+    <string name="gs_sleep_light_b">מסך הנגן מאיר באור רך. \"%1$s\" מדליק אותו רק בשעות השינה.</string>
+    <string name="gs_bed_hours_b">כך BoopBox יודע מתי שעת השינה.</string>
+    <string name="gs_bed_times_t">קבעו מתי שעת השינה מתחילה ונגמרת</string>
+    <string name="gs_bed_times_b">הקישו על שעה כדי לשנות אותה.</string>
+    <string name="gs_bed_what_t">בשעות השינה BoopBox עושה את זה לבד</string>
+    <string name="gs_pictures_b">בחרו תמונה לשיר: היא מוצגת כשהשיר מתנגן. בסוף שמרו את הכרטיס. (בכרטיס עם שיר אחד אין רשימה כזו.)</string>
+    <string name="gs_sticker_t">הקישו על המדבקה</string>
+    <string name="gs_sticker_b">BoopBox מכין אותה לבד מהתמונה ומהשם של הכרטיס. הקישו כדי לראות אותה בגודל מלא.</string>
+    <string name="gs_design_open_t">הקישו על המדבקה כדי לפתוח את יוצר המדבקות</string>
+    <string name="gs_design_open_b">אחר כך הקישו על כל דבר במדבקה כדי לשנות אותו. גררו כדי להזיז, צבטו כדי לשנות גודל.</string>
+    <string name="gs_share_icon_t">הכפתור הזה שולח את הכרטיס</string>
+    <string name="gs_share_icon_b">הוא אורז את הכרטיס לקובץ &#x200E;.boop אחד, שאפשר לשלוח בוואטסאפ, במייל או בכל דרך אחרת.</string>
+    <string name="gs_share_receive_t">בטלפון שלהם</string>
+    <string name="gs_share_receive_b">הם פותחים את הקובץ ב־BoopBox, ואז מצמידים כרטיס ריק לטלפון שלהם.</string>
+    <string name="gs_backup_b">כל הכרטיסים, השירים וההגדרות בקובץ אחד. שמרו אותו במקום בטוח. \"%1$s\" מחזיר הכול.</string>
+    <string name="gs_shelf_switch_b">למקרה שכרטיס הלך לאיבוד או נשאר בבית.</string>
+    <string name="gs_shelf_use_t">לחצו לחיצה ארוכה על הלוגו</string>
+    <string name="gs_shelf_use_b">הכרטיסים מופיעים כתמונות. הקישו על אחת כדי לנגן.</string>
+    <string name="gs_split_open_t">פתחו את הכרטיס שמנגן קובץ ארוך אחד</string>
+    <string name="gs_split_open_b">בהגדרות ← כרטיסים. זה עובד עם קובץ, עם הקלטה או עם סרטון יחיד.</string>
+    <string name="gs_split_find_b">הוא נמצא ממש מתחת לשם הקובץ.</string>
+    <string name="gs_split_adjust_t">סמנו איפה כל שיר מתחיל</string>
+    <string name="gs_split_adjust_b">תנו ל־BoopBox לחלק לפי השקטים, או הקישו בעצמכם על \"חיתוך כאן\". בסוף הקישו על \"שימוש בשירים האלה\".</string>
+    <string name="gs_art_hold">גב הטלפון</string>
+    <string name="gs_art_share_1">1. הקישו על \"שיתוף\" בשיר</string>
+    <string name="gs_art_share_2">2. בחרו ב־BoopBox</string>
+    <string name="gs_art_bed_time">שעת השינה מתחילה</string>
+    <string name="gs_art_bed_quiet">ניגון שקט יותר</string>
+    <string name="gs_art_bed_timer">טיימר שינה</string>
+    <string name="gs_art_bed_light">אור לילה</string>
+    <string name="guide_playback">מה קורה כשמצמידים או מרימים כרטיס?</string>
+    <string name="guide_playback_short">הגדרות ניגון</string>
+    <string name="guide_card_play">מה עושות הגדרות הניגון של כרטיס?</string>
+    <string name="guide_card_play_short">איך כרטיס מנגן</string>
+    <string name="gs_card_name_t">תנו לו שם</string>
+    <string name="gs_card_name_b">לרוב הוא כבר מולא ממה שבחרתם. אפשר לשנות לכל שם שתרצו: הוא מופיע בנגן ועל המדבקה.</string>
+    <string name="gs_card_face_t">זו המדבקה שלו</string>
+    <string name="gs_card_face_b">BoopBox מכין אותה מהתמונה ומהשם של הכרטיס, מוכנה להדפסה ולהדבקה. אפשר להקיש עליה בכל זמן אחר כדי לשנות אותה.</string>
+    <string name="gs_card_lifted_t">מה קורה כשמרימים את הכרטיס?</string>
+    <string name="gs_card_lifted_b">עצירה: כמו תקליט, הניגון נמשך כל עוד הכרטיס על הטלפון.\nהמשך ניגון: כמו שלט, הצמדה אחת מתחילה את הניגון והכרטיס יכול לחזור למדף.</string>
+    <string name="gs_card_resume_t">ומה בהצמדה הבאה?</string>
+    <string name="gs_card_resume_b">להמשיך מתאים לסיפורים ולפודקאסטים. מההתחלה מתאים למוזיקה.</string>
+    <string name="gs_card_rest_t">השאר יכול לחכות</string>
+    <string name="gs_card_rest_b">מהירות, טיימר שינה רק לכרטיס הזה, וערבוב בכרטיסים עם הרבה שירים. אפשר להשאיר כמו שזה.</string>
+    <string name="gs_card_save_b">אחר כך BoopBox יבקש את הכרטיס שעליו זה יישמר.</string>
+    <string name="gs_play_same_t">הצמדה חוזרת של הכרטיס המתנגן משהה אותו</string>
+    <string name="gs_play_same_b">הצמדה נוספת ממשיכה לנגן. מתחת: אם התמונה נשארת על המסך, וגרירה כדי לזוז בתוך השיר.</string>
+    <string name="gs_play_lifted_t">כשמרימים כרטיס</string>
+    <string name="gs_play_lifted_b">לכל כרטיס יש בחירה משלו: עצירה או המשך ניגון. כאן אפשר לקבוע בחירה אחת לכל הכרטיסים, וכמה זמן יש להחזיר כרטיס שהחליק.</string>
+    <string name="gs_play_new_t">עם מה כרטיסים חדשים מתחילים</string>
+    <string name="gs_play_new_b">רק לכרטיסים שתיצרו מעכשיו. כל כרטיס שומר את הבחירה שלו בהגדרות שלו.</string>
+    <string name="gs_play_apps_t">כרטיסים שפותחים אפליקציה אחרת</string>
+    <string name="gs_play_apps_b">Spotify, YouTube ו־Audible מנגנות באפליקציה שלהן. BoopBox חוזר לקדמת המסך, ועוצר אותן לפני שהן ממשיכות לשירים אחרים.</string>
+    <plurals name="guides_steps">
+        <item quantity="one">שלב אחד</item>
+        <item quantity="two">%d שלבים</item>
+        <item quantity="many">%d שלבים</item>
+        <item quantity="other">%d שלבים</item>
+    </plurals>
+    <plurals name="guides_parts">
+        <item quantity="one">חלק אחד</item>
+        <item quantity="two">%d חלקים</item>
+        <item quantity="many">%d חלקים</item>
+        <item quantity="other">%d חלקים</item>
+    </plurals>
 </resources>

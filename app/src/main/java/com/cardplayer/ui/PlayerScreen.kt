@@ -114,6 +114,8 @@ import com.cardplayer.link.YouTubeChapters
 import com.cardplayer.playback.NowPlaying
 import com.cardplayer.ui.settings.PasswordPromptDialog
 import com.cardplayer.ui.settings.SettingsLock
+import com.cardplayer.ui.tour.TourTargets
+import com.cardplayer.ui.tour.tourTarget
 import com.cardplayer.ui.theme.Berry
 import com.cardplayer.ui.theme.Ink
 import com.cardplayer.ui.theme.NightText
@@ -378,7 +380,8 @@ fun PlayerScreen(viewModel: MainViewModel) {
     val pickable = remember(cards) { cards.filter { it.showInPicker } }
     val haptic = LocalHapticFeedback.current
     val battery = rememberBattery()
-    var askPassword by remember { mutableStateOf(false) }
+    // Settings lock: what to open once the password is right (settings, or the editor for a new card).
+    var afterUnlock by remember { mutableStateOf<(() -> Unit)?>(null) }
     // The cards aren't here: the logo was held, and every card's picture is up to choose from.
     var picking by rememberSaveable { mutableStateOf(false) }
     // Anything starting to play (a picked picture, or a real card tapped meanwhile) closes the picker.
@@ -575,11 +578,12 @@ fun PlayerScreen(viewModel: MainViewModel) {
                 .safeTopPadding()
                 .padding(12.dp)
                 .size(60.dp)
+                .tourTarget(TourTargets.GEAR)
                 .alpha(if (noCards) 0.9f else 0.3f)
                 .pointerInput(settings.gearTaps, settings.settingsPasswordHash, settings.zoneHaptics) {
                     val open = {
                         if (settings.zoneHaptics) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                        if (SettingsLock.isLocked(settings)) askPassword = true else viewModel.openSettings()
+                        if (SettingsLock.isLocked(settings)) afterUnlock = { viewModel.openSettings() } else viewModel.openSettings()
                     }
                     if (settings.gearTaps == 1) detectTapGestures(onTap = { open() })
                     else detectTapGestures(onDoubleTap = { open() })
@@ -594,11 +598,11 @@ fun PlayerScreen(viewModel: MainViewModel) {
             )
         }
 
-        if (askPassword) {
+        afterUnlock?.let { open ->
             PasswordPromptDialog(
                 settings = settings,
-                onUnlock = { askPassword = false; viewModel.openSettings() },
-                onDismiss = { askPassword = false }
+                onUnlock = { afterUnlock = null; open() },
+                onDismiss = { afterUnlock = null }
             )
         }
 
@@ -650,7 +654,10 @@ fun PlayerScreen(viewModel: MainViewModel) {
             UnknownCardOverlay(
                 uid = uid,
                 gate = settings.gateUnknownCardSetup,
-                onSetUp = { viewModel.openEditor(uid) },
+                // The editor leads into settings, so it sits behind the same lock as the gear.
+                onSetUp = {
+                    if (SettingsLock.isLocked(settings)) afterUnlock = { viewModel.openEditor(uid) } else viewModel.openEditor(uid)
+                },
                 onDismiss = { viewModel.dismissUnknownCard() }
             )
         }
@@ -801,6 +808,7 @@ private fun IdleContent(
             Box(
                 modifier = Modifier
                     .size(logoSize)
+                    .tourTarget(TourTargets.LOGO)
                     .then(
                         if (logoHoldMs == null) Modifier else Modifier.pointerInput(logoHoldMs) {
                             awaitEachGesture {

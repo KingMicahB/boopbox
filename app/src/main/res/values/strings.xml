@@ -20,15 +20,14 @@
     <string name="common_not_now">Not now</string>
     <string name="common_more_info">More info</string>
     <string name="settings_grip_short">Ignores resting hands</string>
-    <string name="settings_group_player">Player</string>
-    <string name="settings_group_card_lifted">When a card is lifted</string>
+    <string name="settings_group_card_lifted">When a card is lifted off the phone</string>
     <string name="settings_group_lock">Locks</string>
     <string name="settings_group_touch">Touch</string>
     <string name="settings_group_look">Look</string>
     <string name="settings_bedtime_use">Use bedtime hours</string>
     <string name="settings_bedtime_card_sleep_title">Sleep timer on each tap</string>
     <string name="settings_night_light_colour">Colour</string>
-    <string name="settings_card_removed_grace_title">Put back within %1$d s</string>
+    <string name="settings_card_removed_grace_title">Time to put the card back: %1$d s</string>
 
     <!-- Source types and podcast modes (SourceType / PodcastMode in Models.kt) -->
     <string name="source_local_file">File on this phone</string>
@@ -54,9 +53,9 @@
     <string name="player_sleep_minutes">🌙 %1$d min</string>
     <string name="player_sleep_soon">🌙 soon</string>
 
-    <!-- PlayerScreen: grown-up gear -->
-    <string name="player_gear_tap">Grown-up settings (tap)</string>
-    <string name="player_gear_double_tap">Grown-up settings (double tap)</string>
+    <!-- PlayerScreen: settings gear -->
+    <string name="player_gear_tap">Settings (tap)</string>
+    <string name="player_gear_double_tap">Settings (double tap)</string>
 
     <!-- PlayerScreen: NFC banner -->
     <string name="player_nfc_missing">This phone has no NFC, so cards can\'t be read</string>
@@ -93,7 +92,7 @@
     <string name="settings_play_now">Play now</string>
 
     <!-- SettingsScreen: top bar, add button, edit prompt -->
-    <string name="settings_title">Grown-up settings</string>
+    <string name="settings_title">Settings</string>
     <string name="settings_back_to_player">Back to player</string>
     <string name="settings_back_to_settings">Back to settings</string>
     <string name="settings_add_card">Add a card</string>
@@ -105,9 +104,9 @@
     <string name="settings_section_cards_title">Cards</string>
     <string name="settings_section_cards_blurb">Your cards, add or edit</string>
     <string name="settings_section_playback_title">Playback</string>
-    <string name="settings_section_playback_blurb">Volume limit, resume, card lifted off, other apps</string>
-    <string name="settings_section_safety_title">Toddler safety</string>
-    <string name="settings_section_safety_blurb">Child lock, PIN, grip guard</string>
+    <string name="settings_section_playback_blurb">What happens when a card is tapped, lifted or opens another app</string>
+    <string name="settings_section_safety_title">Safety &amp; limits</string>
+    <string name="settings_section_safety_blurb">Volume limit, app lock, PIN, grip guard</string>
     <string name="settings_section_bedtime_title">Bedtime &amp; sleep</string>
     <string name="settings_section_bedtime_blurb">Sleep timer, bedtime hours, night light</string>
     <string name="settings_section_look_title">Look &amp; idle screen</string>
@@ -123,12 +122,10 @@
         <item quantity="one">%1$d card</item>
         <item quantity="other">%1$d cards</item>
     </plurals>
-    <string name="settings_status_volume_off">Volume limit off</string>
     <string name="settings_status_volume_limit">Volume limit %1$d%%</string>
-    <string name="settings_status_child_lock_on">Child lock on</string>
-    <string name="settings_status_new_cards_stop">New cards: off = stop</string>
-    <string name="settings_status_new_cards_pause">New cards: off = pause</string>
-    <string name="settings_status_new_cards_keep">New cards: off = keep playing</string>
+    <string name="settings_status_child_lock_on">App lock on</string>
+    <string name="settings_status_password_on">Password set</string>
+    <string name="settings_status_password_off">No password</string>
     <string name="settings_status_sleep_running">Sleep timer running</string>
     <string name="settings_status_bedtime_hours">Bedtime %1$s–%2$s</string>
     <string name="settings_status_follows_phone">Follows phone</string>
@@ -137,7 +134,7 @@
     <string name="settings_status_night_light_bedtime">night light bedtime</string>
     <string name="settings_status_all_set">All set</string>
     <string name="settings_status_to_fix">%1$d to fix</string>
-    <string name="settings_status_help">Controls, tips</string>
+    <string name="settings_status_help">Guides, troubleshooting</string>
 
     <!-- SettingsScreen: mini player and sleep menu -->
     <string name="settings_mini_sleep_after_song">🌙 after this song</string>
@@ -169,16 +166,14 @@
     <!-- SettingsScreen: Playback section -->
     <string name="settings_volume_limit_off">Volume limit: off</string>
     <string name="settings_volume_limit_percent">Volume limit: %1$d%%</string>
-    <string name="settings_same_card_title">Same card again pauses</string>
-    <string name="settings_default_resume_title">New cards resume</string>
-    <string name="settings_default_resume_subtitle">Default for cards you add from now on; each card can still be changed in its editor.</string>
-    <string name="settings_external_apps">Spotify, YouTube, Audible</string>
-    <string name="settings_return_title">Return to BoopBox</string>
-    <string name="settings_return_subtitle">Straight away needs no permission. A delay (the other app shows for a moment) needs \"Display over other apps\" (see Permissions).</string>
+    <string name="settings_same_card_title">Tapping the playing card again pauses it</string>
+    <string name="settings_external_apps">Cards that open another app</string>
+    <string name="settings_return_title">Come back to BoopBox</string>
+    <string name="settings_return_subtitle">The other app starts the music, then BoopBox comes back to the front, so the card\'s picture is on screen and not the other app. Coming back after a delay needs \"Display over other apps\" (see Permissions).</string>
     <string name="settings_return_now">Come back straight away (recommended)</string>
     <string name="settings_return_after">Come back after %1$ds</string>
-    <string name="settings_stop_autoplay_title">Stop autoplay</string>
-    <string name="settings_stop_autoplay_subtitle">Those apps roll on to autoplay. With notification access on, BoopBox pauses them when they leave the song on the card.</string>
+    <string name="settings_stop_autoplay_title">Stop when the card\'s song ends</string>
+    <string name="settings_stop_autoplay_subtitle">Those apps carry on to other songs by themselves. BoopBox pauses them when they do. Needs notification access (see Permissions).</string>
     <string name="settings_keep_screen_on">Keep screen on</string>
     <string name="settings_yoto_title">Yoto account</string>
     <string name="settings_yoto_connected">Connected to Yoto</string>
@@ -210,8 +205,8 @@
         <item quantity="other">Downloading %1$d cards… Using %2$s MB</item>
     </plurals>
 
-    <!-- SettingsScreen: Toddler safety section -->
-    <string name="settings_child_lock_title">Child lock</string>
+    <!-- SettingsScreen: Safety & limits section -->
+    <string name="settings_child_lock_title">App lock</string>
     <string name="settings_child_lock_subtitle">Home, Back and Recents stop working. Android asks you to confirm the first time. Spotify / YouTube cards unpin it while the other app opens.</string>
     <string name="settings_unpin_now">Unpin now</string>
     <string name="settings_gear_taps_title">Gear button</string>
@@ -222,18 +217,15 @@
     <string name="settings_password_off">Off. Anyone who taps the gear gets in.</string>
     <string name="settings_password_change">Change PIN</string>
     <string name="settings_password_set">Set PIN</string>
-    <string name="settings_card_removed_override_title">All cards</string>
-    <string name="settings_card_removed_override_none">Each card\'s own</string>
+    <string name="settings_card_removed_override_title">For every card</string>
+    <string name="settings_card_removed_override_none">Each card decides</string>
     <string name="settings_car_card_lift_title">Keep playing in the car</string>
     <string name="settings_car_card_lift_subtitle">While the phone is connected to Android Auto, a card sliding off the phone doesn\'t stop the music.</string>
     <string name="car_tab_cards">Cards</string>
     <string name="car_tab_songs">Songs &amp; chapters</string>
-    <string name="settings_card_removed_title">New cards</string>
-    <string name="settings_card_removed_hint">Each card has its own choice in its settings (e.g. audiobooks stop, music keeps playing). This is what new cards start with.</string>
     <string name="settings_card_removed_stop">Stop</string>
-    <string name="settings_card_removed_pause">Pause</string>
     <string name="settings_card_removed_keep">Keep playing</string>
-    <string name="settings_card_removed_grace">Cards that stop or pause: putting the card back within %1$d s carries on.</string>
+    <string name="settings_card_removed_grace">A card that slips off keeps playing this long. Put it back in time and nothing happens.</string>
     <string name="settings_gate_title">Double-tap to set up a card</string>
     <string name="settings_grip_title">Grip guard</string>
     <string name="settings_grip_body">Ignores hands that are only holding the phone: fingers round the edges, resting fingers, palms and slides. Strong also needs a longer hold on the picture to stop and slows down skipping.</string>
@@ -241,8 +233,8 @@
     <string name="settings_grip_strong">Strong</string>
     <string name="settings_picture_only_title">Picture only</string>
     <string name="settings_picture_only_subtitle">Turns off louder / quieter / skip on the player screen. Tap the picture to play or pause; the phone\'s volume buttons still work.</string>
-    <string name="settings_scrub_title">Drag to scrub</string>
-    <string name="settings_scrub_subtitle">Drag right to go forward, left to go back; it jumps when you let go. Slide up while dragging to go faster, down to go finer. Flicks, palms and a second finger cancel it.</string>
+    <string name="settings_scrub_title">Drag sideways to move through a song</string>
+    <string name="settings_scrub_subtitle">On the player: right goes forward, left goes back, and the song jumps when the finger lifts. Drag higher up to go faster, lower down for small steps.</string>
     <string name="settings_flash_title">Flash on tap</string>
     <string name="settings_flash_subtitle">Warm = louder, blue = quieter, teal = skip, white = play/pause.</string>
     <string name="settings_buzz_title">Buzz on tap</string>
@@ -251,7 +243,7 @@
     <string name="settings_sleep_state_after_song">Sleep timer: after this song</string>
     <string name="settings_sleep_state_left">Sleep timer: %1$d min %2$d s left</string>
     <string name="settings_sleep_state_off">Sleep timer: off</string>
-    <string name="settings_sleep_hint">Fades out over the last 20 seconds, then pauses. The toddler sees a little moon on the player.</string>
+    <string name="settings_sleep_hint">Fades out over the last 20 seconds, then pauses. A small moon shows on the player.</string>
     <string name="settings_song_end">Song end</string>
     <string name="settings_bedtime_hours">Bedtime hours</string>
     <string name="settings_bedtime_hours_hint">Quieter volume limit, automatic sleep timer and night light between these times.</string>
@@ -318,18 +310,21 @@
     <string name="setup_later_hint">You can change any of these later in Settings → Permissions.</string>
 
     <!-- SettingsScreen: Help section -->
-    <string name="settings_help_player_title">Player</string>
-    <string name="settings_help_player_body">Tap the middle = play / pause. Hold the middle = stop. Top = louder, bottom = quieter. Right = next song, left = previous song. Single-song cards ignore left / right.</string>
-    <string name="settings_help_cards_title">Cards</string>
-    <string name="settings_help_cards_body">Any NFC thing works: blank NTAG stickers, old hotel key cards, Amiibo, transit cards. Only the card\'s ID is used unless you choose \"Write to card\" to share it.</string>
-    <string name="settings_help_pictures_title">Pictures</string>
-    <string name="settings_help_pictures_body">Every song gets its own picture: album art, a yotoicons.com pixel icon, or a generated pixel creature. Pick them per track in the card editor.</string>
-    <string name="settings_help_songs_title">Songs in one file or video</string>
-    <string name="settings_help_songs_body">File cards: \"Split into songs\" finds the pauses. YouTube cards: the video\'s chapters or description tracklist are read automatically.</string>
-    <string name="settings_help_apps_title">Spotify / YouTube / Audible</string>
-    <string name="settings_help_apps_body">They open in their own app; BoopBox comes back on top and controls them. YouTube (and free YouTube Music) stops when its app isn\'t on screen. Audible opens the book and BoopBox presses play; if it doesn\'t start, press play once in Audible.</string>
-    <string name="settings_help_gear_title">Getting here</string>
-    <string name="settings_help_gear_body">Double-tap the faded gear in the top-right corner of the player. With the child lock on, this is the only way out.</string>
+    <!-- Help → Troubleshooting -->
+    <string name="diag_title">Troubleshooting</string>
+    <string name="diag_info">Something not working as it should? Send a report to whoever is helping you. It holds this phone\'s model and Android version, BoopBox\'s settings, your card names and the last 100 things the app did (cards tapped and lifted, playback started and paused). It stays on this phone until you send it.</string>
+    <string name="diag_send_report">Send report</string>
+    <string name="diag_send_report_note">Phone details, settings and recent events, as a text file</string>
+    <string name="diag_show_report">Show report</string>
+    <plurals name="diag_events">
+        <item quantity="one">%1$d event logged</item>
+        <item quantity="other">%1$d events logged</item>
+    </plurals>
+    <string name="diag_clear">Clear events</string>
+    <string name="diag_cleared">Events cleared</string>
+    <string name="diag_close">Close</string>
+    <string name="diag_report_subject">BoopBox troubleshooting report</string>
+    <string name="diag_send_failed">Couldn\'t send the report: %1$s</string>
 
     <!-- ==== 30_editor.en.xml ==== -->
     <!-- Card editor: card types (Category enum) -->
@@ -341,6 +336,8 @@
     <string name="editor_cat_audible_hint">A link to a book in the Audible app</string>
     <string name="editor_cat_podcast">Podcast</string>
     <string name="editor_cat_podcast_hint">An RSS feed address</string>
+    <string name="editor_cat_recording">Record it yourself</string>
+    <string name="editor_cat_recording_hint">A story read aloud, a song, a message from Grandma: recorded with this phone\'s microphone</string>
     <string name="editor_cat_file_hint">MP3, M4B, FLAC, OGG, video… anything the phone can play</string>
     <string name="editor_cat_folder_hint">Plays every audio file in the folder, in name order</string>
     <string name="editor_cat_playlist">Playlist</string>
@@ -348,6 +345,20 @@
     <string name="editor_cat_yoto_hint">A card from your Yoto library: Yoto Daily, bought cards, Yoto Club</string>
     <string name="editor_cat_stream">Audio stream</string>
     <string name="editor_cat_stream_hint">A direct URL to an MP3 / stream</string>
+    <string name="editor_kind_link">Link</string>
+    <string name="editor_kind_link_hint">Spotify, YouTube, Netflix, Audible, a podcast or a radio stream: paste the link and BoopBox works out the rest</string>
+    <string name="editor_kind_phone">On this phone</string>
+    <string name="editor_kind_phone_hint">A file, songs in your own order, a folder, or a downloaded audiobook</string>
+    <string name="editor_kind_record">Record</string>
+    <string name="editor_kind_yoto">Yoto</string>
+    <string name="editor_paste_any">Paste a link</string>
+    <string name="editor_link_plays_as">Plays as</string>
+    <string name="editor_plays_as_value">Plays as: %1$s</string>
+    <string name="editor_phone_choose_files">Choose files</string>
+    <string name="editor_phone_choose_folder">Choose a folder</string>
+    <string name="editor_phone_note">One file plays on its own; pick several and they become a playlist you can put in order.</string>
+    <string name="editor_is_audiobook">This is an audiobook</string>
+    <string name="editor_is_audiobook_note">Carries on where it stopped and shows the book\'s chapters</string>
 
     <!-- Card editor: default titles stored with the card -->
     <string name="editor_default_song_title">Song</string>
@@ -380,6 +391,7 @@
     <!-- Card editor: preview -->
     <string name="editor_untitled">Untitled card</string>
     <string name="editor_card_id">Card ID %1$s</string>
+    <string name="editor_no_card_yet">Saved for later: not on a card yet</string>
     <string name="editor_read_from_shared">Read from a shared card. Save to keep it.</string>
     <string name="editor_sticker_cd">Card sticker. Opens the sticker maker.</string>
     <string name="sticker_maker_title">Sticker maker</string>
@@ -437,7 +449,6 @@
 
     <!-- Card editor: what should it play -->
     <string name="editor_section_play">What should it play?</string>
-    <string name="editor_card_type">Card type</string>
     <string name="editor_paste_link">Paste link (Share → Copy link in the app)</string>
     <string name="editor_paste_video">Paste Netflix or Disney+ link (Share → Copy link)</string>
     <string name="editor_video_unknown">Not a Netflix or Disney+ link</string>
@@ -455,7 +466,7 @@
     <string name="editor_trim">Trim this song</string>
     <string name="editor_trim_remove">Play it all</string>
     <string name="editor_trim_end">end</string>
-    <string name="editor_skip_needs_access">Skipping between the songs needs notification access (grown-up settings).</string>
+    <string name="editor_skip_needs_access">Skipping between the songs needs notification access (in Settings).</string>
     <string name="editor_audible_note">Audible can\'t be started by a link, so BoopBox opens the book and then presses play for you. If it doesn\'t start, press play once in Audible; after that the card resumes it.</string>
 
     <!-- Card editor: podcast -->
@@ -470,9 +481,7 @@
     <string name="editor_episode_load_feed">Load the feed to pick an episode.</string>
 
     <!-- Card editor: file / folder -->
-    <string name="editor_choose_file">Choose a file</string>
     <string name="editor_file_chosen">File chosen</string>
-    <string name="editor_no_file">No file yet</string>
     <string name="editor_songs_inside">Songs inside this file</string>
     <!-- Always 2 or more songs here, so no plural. -->
     <string name="editor_split_done">Split into %1$d songs. Right/left skip between them, each can have its own picture.</string>
@@ -480,6 +489,30 @@
     <string name="editor_edit_songs">Edit songs</string>
     <string name="editor_split_into_songs">Split or trim</string>
     <string name="editor_remove_split">Remove split</string>
+    <!-- "Record it yourself": recording with the phone's microphone in the card editor. -->
+    <string name="editor_rec_start">Record</string>
+    <string name="editor_rec_tip">Somewhere quiet, with the phone close by. You can pause, listen back and record it again.</string>
+    <string name="editor_rec_no_mic">This device has no microphone to record with.</string>
+    <string name="editor_rec_recording">Recording…</string>
+    <string name="editor_rec_paused">Paused</string>
+    <string name="editor_rec_pause">Pause</string>
+    <string name="editor_rec_resume">Carry on</string>
+    <!-- %1$s = how long the recording is, e.g. 2:15 -->
+    <string name="editor_rec_take">Recorded: %1$s</string>
+    <string name="editor_rec_take_plain">Recorded</string>
+    <string name="editor_rec_listen">Listen</string>
+    <string name="editor_rec_stop_listening">Stop</string>
+    <string name="editor_rec_again">Record again</string>
+    <string name="editor_rec_again_title">Record over this?</string>
+    <string name="editor_rec_again_body">The new recording takes this one\'s place. Once the card is saved, this one is gone for good.</string>
+    <string name="editor_rec_nothing">Nothing was recorded. Try again.</string>
+    <string name="editor_rec_failed">Recording couldn\'t start. Another app may be using the microphone.</string>
+    <string name="editor_rec_no_room">The phone is too full to record.</string>
+    <string name="editor_rec_mic_needed">BoopBox needs the microphone to record. It only listens while you are recording here.</string>
+    <string name="editor_rec_mic_settings">Open app settings</string>
+    <string name="editor_rec_busy">Finish the recording first.</string>
+    <string name="editor_rec_default_name">My recording</string>
+    <string name="editor_rec_trim">Trim the start and end</string>
     <plurals name="editor_file_has_chapters">
         <item quantity="one">This file has %d chapter mark of its own.</item>
         <item quantity="other">This file has %d chapter marks of its own.</item>
@@ -489,8 +522,6 @@
     <!-- Downloaded audiobooks -->
     <string name="editor_cat_book">Audiobook on this phone</string>
     <string name="editor_cat_book_hint">A downloaded book: one file or a folder of chapters</string>
-    <string name="editor_book_choose_file">Book file</string>
-    <string name="editor_book_choose_folder">Book folder</string>
     <string name="editor_book_note">Copy-protected books (Audible, Apple Books, Libby) only play in their own apps. DRM-free downloads and LibriVox books work here.</string>
     <string name="editor_book_reading">Reading the book…</string>
     <plurals name="editor_book_chapters">
@@ -512,11 +543,9 @@
     <string name="editor_book_play_from_cd">Play from here</string>
     <string name="book_chapter_number">Chapter %1$d</string>
     <string name="editor_speed_title">Speed</string>
-    <string name="editor_speed_note">Slower helps little ones follow a story.</string>
+    <string name="editor_speed_note">Slower makes a story easier to follow.</string>
     <string name="editor_speed_normal">Normal</string>
-    <string name="editor_choose_folder">Choose a folder</string>
     <string name="editor_folder_chosen">Folder chosen</string>
-    <string name="editor_no_folder">No folder yet</string>
 
     <!-- Card editor: Yoto -->
     <string name="editor_yoto_signin_note">Sign in with the family\'s Yoto account once; BoopBox can then play anything in your Yoto library, including Yoto Daily\'s episode of the day. Real Yoto cards need no sign-in: just tap one on the player screen.</string>
@@ -554,23 +583,21 @@
 
     <!-- Card editor: fetching, replay behaviour, lifted off, sleep -->
     <string name="editor_fetching">Fetching details…</string>
-    <string name="editor_resume_continue">Continue where it left off (audiobooks, podcasts)</string>
-    <string name="editor_resume_restart">Start from the beginning (songs, albums)</string>
-    <string name="editor_shuffle">Shuffle</string>
-    <string name="editor_sleep_note">For bedtime stories: the sound fades out and pauses after this long, every time the card is tapped. Off = only the bedtime-hours timer applies.</string>
+    <string name="editor_shuffle">Shuffle the songs</string>
+    <string name="editor_sleep_note">For bedtime stories: every time this card is tapped, the sound fades out and pauses after this long.</string>
     <string name="editor_sleep_off">Off</string>
-    <string name="editor_tap_again_short">When tapped again</string>
+    <string name="editor_tap_again_short">Next time it\'s tapped</string>
     <string name="editor_resume_continue_short">Continue</string>
     <string name="editor_resume_restart_short">Start over</string>
     <string name="editor_lifted_short">When lifted off the phone</string>
-    <string name="editor_sleep_short">Sleep timer on tap</string>
+    <string name="editor_sleep_short">Sleep timer for this card</string>
     <!-- Card editor: looks -->
     <string name="editor_name">Name</string>
     <string name="editor_find_picture">Find a picture</string>
     <string name="editor_change_picture">Change picture</string>
     <string name="editor_tracks_songs_title">Songs and their pictures</string>
     <string name="editor_tracks_each_title">A picture for each track</string>
-    <string name="editor_tracks_note">So the little one can see which track is on. Tracks without a picture use embedded cover art or their own pixel creature.</string>
+    <string name="editor_tracks_note">Shows which track is on. Tracks without a picture use embedded cover art or their own pixel creature.</string>
     <string name="editor_drag_cd">Drag to reorder</string>
     <string name="editor_remove_song_cd">Remove song</string>
     <string name="editor_remove_picture_cd">Remove picture</string>
@@ -583,6 +610,11 @@
     <string name="editor_tag_note">Sticker lost or worn out? Move this card onto a different NFC tag. Or copy it, so two tags play the same thing.</string>
     <string name="editor_move_tag">Move to another tag</string>
     <string name="editor_copy_tag">Copy to another tag</string>
+    <!-- Card editor: a card saved for later, with no NFC card of its own yet -->
+    <string name="editor_section_put_on_card">Not on a card yet</string>
+    <string name="editor_put_on_card_note">This was saved for later, so no NFC card plays it yet. Until one does, it plays from the Card Shelf (hold the logo on the home screen) and from the card list.</string>
+    <string name="editor_put_on_card">Put it on a card</string>
+    <string name="editor_put_waiting">That card will play \"%1$s\".</string>
     <string name="editor_section_share">Share this card</string>
     <string name="editor_share_local_only">Files, folders and playlists on this phone can\'t be shared on a card. Links, podcasts and streams can.</string>
     <string name="editor_share_note">Writes the card\'s details onto the NFC tag itself. Anyone with BoopBox can then tap it and it is added to their phone automatically. Needs a writable tag (NTAG213/215/216 stickers work).</string>
@@ -790,8 +822,8 @@
         <item quantity="other">%1$d tracks</item>
     </plurals>
     <string name="pending_hold_card">Hold a card to the phone</string>
+    <string name="pending_save_for_later">Save for later</string>
     <string name="pending_will_get">It will get these songs and start playing</string>
-    <string name="pending_double_tap">double-tap</string>
     <string name="pending_replace_title">This card already plays \"%1$s\"</string>
     <string name="pending_replace_body">Put \"%1$s\" on it instead?</string>
     <string name="pending_replace">Replace</string>
@@ -804,7 +836,7 @@
 
 
     <!-- Settings password dialogs (SettingsLock) -->
-    <string name="lock_title">Grown-ups only</string>
+    <string name="lock_title">Settings are locked</string>
     <string name="lock_password">PIN</string>
     <string name="lock_wrong_password">Wrong PIN</string>
     <string name="lock_use_letters">Old password with letters? Use the full keyboard</string>
@@ -819,6 +851,9 @@
     <string name="msg_move_card_in_use">That card already plays \"%1$s\". Delete that card first, or use another one.</string>
     <string name="msg_added_from_card">Added \"%1$s\" from the card</string>
     <string name="msg_card_set_up">Card set up: \"%1$s\"</string>
+    <!-- "Save for later" on a card waiting for an NFC card: kept without one. The second is for phones without the Card Shelf (Plus). -->
+    <string name="msg_saved_for_later">\"%1$s\" is on the Card Shelf. Hold the logo to play it.</string>
+    <string name="msg_saved_for_later_list">\"%1$s\" is saved. Find it in Settings → Cards.</string>
     <string name="msg_updated_card">Updated \"%1$s\"</string>
     <string name="msg_added_card">Added \"%1$s\"</string>
     <string name="msg_card_ready">\"%1$s\" is ready: tap a new card</string>
@@ -863,8 +898,8 @@
     <string name="msg_sleep_timer_finished">Sleep timer finished</string>
     <string name="msg_sleep_song_finished">Sleep: song finished</string>
     <string name="msg_cant_play_card">Couldn\'t play %1$s: %2$s</string>
-    <string name="msg_need_notification_access">Turn on notification access in grown-up settings to skip between the songs in this video.</string>
-    <string name="msg_err_yoto_not_connected">connect your Yoto account in grown-up settings</string>
+    <string name="msg_need_notification_access">Turn on notification access in Settings to skip between the songs in this video.</string>
+    <string name="msg_err_yoto_not_connected">connect your Yoto account in Settings</string>
     <string name="msg_err_yoto_unreachable">couldn\'t reach Yoto</string>
     <string name="msg_err_yoto_needs_internet">needs internet (Yoto streams aren\'t stored on the phone)</string>
     <string name="msg_err_yoto_no_chapters">this Yoto card has no playable chapters</string>
@@ -962,7 +997,7 @@
         <item quantity="other">Making %d stickers…</item>
     </plurals>
     <string name="plus_reason_trim">Trimming the start and end of a song is part of BoopBox Plus.</string>
-    <string name="plus_reason_general">Unlock every card and grown-up extra.</string>
+    <string name="plus_reason_general">Unlock every card and every extra.</string>
     <string name="plus_includes">Plus includes</string>
     <string name="plus_feature_cards">As many cards as you like</string>
     <string name="plus_feature_split">Split a file into songs, trim a song\'s start and end, mark audiobook chapters</string>
@@ -997,7 +1032,206 @@
     <string name="plus_pretend_subtitle">Test builds only, to try both versions.</string>
     <string name="plus_cards_used">%1$d of %2$d free cards used</string>
     <string name="settings_section_plus_title">BoopBox Plus</string>
-    <string name="settings_section_plus_blurb">Unlimited cards and grown-up extras</string>
+    <string name="settings_section_plus_blurb">Unlimited cards and extras</string>
     <string name="settings_status_plus_on">On, thank you!</string>
     <string name="settings_status_plus_off">Free version</string>
+
+    <string name="settings_status_lifted">Lifted card: %1$s</string>
+    <string name="settings_group_volume">Volume</string>
+    <string name="settings_volume_limit_info">The loudest BoopBox can be turned up to.</string>
+    <string name="settings_group_while_playing">While a card plays</string>
+    <string name="settings_same_card_info">Tap it once more to carry on. Off = tapping it again starts the card afresh.</string>
+    <string name="settings_keep_screen_on_info">The picture stays up while a card plays, to see and to touch.</string>
+    <string name="settings_card_removed_override_info">Overrides each card\'s own choice. Pick \"Each card decides\" to go back to using each card\'s setting.\n\nStop: the card is finished, and the screen goes back to waiting for a card. Cards set to \"Continue\" pick up where they left off when tapped again.\nKeep playing: nothing changes.</string>
+    <string name="settings_group_new_cards">New cards start with</string>
+    <string name="settings_group_new_cards_info">Only for cards you make from now on. Every card can be changed in its own settings.</string>
+    <string name="settings_external_apps_info">Spotify, YouTube, Audible and others play in their own app.</string>
+    <string name="editor_play_options_title">How it plays</string>
+    <string name="editor_play_options_info">These are fine as they are. Change them any time.</string>
+    <string name="editor_resume_info">Continue: it picks up where it stopped. Good for audiobooks and podcasts.\n\nStart over: it begins at the first song every time. Good for music.</string>
+    <string name="editor_lifted_info">Stop: lifting the card ends it, like taking a record off. Put it back within a few seconds and it carries on; after that, \"Next time it\'s tapped\" decides whether it continues or starts over.\n\nKeep playing: the card only starts the music, which carries on without it.</string>
+    <string name="editor_lifted_overridden">Overridden by Settings → %1$s to \"%2$s\".</string>
+    <string name="editor_lifted_open_playback">Change in Playback</string>
+    <string name="editor_shuffle_info">A different order every time the card is tapped.</string>
+    <!-- How do I… guides -->
+    <!-- The card of a step: its buttons, and the line saying how far along it is -->
+    <string name="tour_back">Back</string>
+    <string name="tour_next">Next</string>
+    <string name="tour_done">Done</string>
+    <string name="tour_end">Close the guide</string>
+    <string name="tour_skip_step">Skip</string>
+    <string name="tour_skip_part">Skip this part</string>
+    <string name="tour_step_of">Step %1$d of %2$d</string>
+    <string name="tour_part_of">Part %1$d of %2$d</string>
+    <string name="tour_your_turn">Your turn. I\'ll carry on once it\'s done.</string>
+    <string name="tour_closed">Guide closed. Find it again in Settings → Help.</string>
+    <string name="tour_no_card_yet">I don\'t have a card yet</string>
+    <string name="tour_plus_preview">Plus preview · just looking</string>
+    <string name="tour_get_plus">Get Plus</string>
+    <string name="tour_maybe_later">Maybe later</string>
+    <string name="tour_show_me">Show me</string>
+    <string name="tour_no_thanks">No thanks</string>
+    <!-- A step about one button, switch or page: %1$s is its real name on the screen -->
+    <string name="tour_tap">Tap \"%1$s\"</string>
+    <string name="tour_turn_on">Turn on \"%1$s\"</string>
+    <!-- The list in Settings → Help -->
+    <string name="guides_title">Show me how</string>
+    <string name="guides_intro">Tap a question. BoopBox walks you through it, step by step, on the real screens.</string>
+    <string name="guides_group_start">Getting started</string>
+    <string name="guides_group_safe">Keeping it safe</string>
+    <string name="guides_group_yours">Make it yours</string>
+    <string name="guides_group_bedtime">Bedtime</string>
+    <string name="guides_group_cards">Cards</string>
+    <string name="guides_done">Seen</string>
+    <string name="guides_needs_card">Make a card first</string>
+    <string name="guides_new">NEW</string>
+    <string name="guides_plus_title">This is a Plus feature</string>
+    <string name="guides_plus_body">You can watch how it works first. Nothing will be changed.</string>
+    <!-- Each guide: the question it answers (in the list), and a few words for it (on its steps' cards) -->
+    <string name="guide_find">Where are the guides?</string>
+    <string name="guide_find_short">Welcome</string>
+    <string name="guide_first_card">How do I make my first card?</string>
+    <string name="guide_first_card_short">Your first card</string>
+    <string name="guide_player">How does the player work?</string>
+    <string name="guide_player_short">The player</string>
+    <string name="guide_settings">How do I get into settings?</string>
+    <string name="guide_settings_short">Getting into settings</string>
+    <string name="guide_safe">How do I hand my phone to my child safely?</string>
+    <string name="guide_safe_short">Handing over safely</string>
+    <string name="guide_sleep">How do I set a sleep timer and night light?</string>
+    <string name="guide_sleep_short">Sleep timer and night light</string>
+    <string name="guide_bedtime_hours">How do I set bedtime hours?</string>
+    <string name="guide_bedtime_hours_short">Bedtime hours</string>
+    <string name="guide_pictures">How do I give each song its own picture?</string>
+    <string name="guide_pictures_short">Song pictures</string>
+    <string name="guide_sticker">How do I make a sticker for my card?</string>
+    <string name="guide_sticker_short">Card sticker</string>
+    <string name="guide_design_sticker">How do I design my own sticker?</string>
+    <string name="guide_design_sticker_short">Sticker maker</string>
+    <string name="guide_share">How do I share a card with family?</string>
+    <string name="guide_share_short">Sharing a card</string>
+    <string name="guide_backup">How do I back up my cards?</string>
+    <string name="guide_backup_short">Backup</string>
+    <string name="guide_shelf">How do I play a card when I don\'t have it?</string>
+    <string name="guide_shelf_short">Card Shelf</string>
+    <string name="guide_split">How do I split one file into songs?</string>
+    <string name="guide_split_short">Splitting a file</string>
+    <!-- The parts of "How do I hand my phone to my child safely?" -->
+    <string name="gp_password">Set a settings PIN</string>
+    <string name="gp_lock">Lock your phone to just BoopBox</string>
+    <string name="gp_volume">Set a volume limit</string>
+    <string name="gp_grip">Ignore resting hands</string>
+    <!-- Steps: _t = what to do, _b = why, or what happens next -->
+    <string name="gs_gear_t">Tap the gear</string>
+    <string name="gs_gear_b">It opens the settings.</string>
+    <string name="gs_gear_twice_t">Tap the gear twice, quickly</string>
+    <string name="gs_gear_twice_b">Two quick taps, so the settings don\'t open by accident.</string>
+    <string name="gs_open_card_t">Tap a card to open it</string>
+    <string name="gs_find_hello_t">New to BoopBox?</string>
+    <string name="gs_find_hello_b">I can walk you through making your first card. It takes about a minute.</string>
+    <string name="gs_find_hello_card">Make my first card</string>
+    <string name="gs_find_hello_guides">Show me all the guides</string>
+    <string name="gs_find_list_t">All the guides live here</string>
+    <string name="gs_find_list_b">Tap any question and I\'ll walk you through it.</string>
+    <string name="gs_card_choose_t">Two ways to make a card</string>
+    <string name="gs_card_choose_b">Pick one. You can try the other any time.</string>
+    <string name="gs_card_choose_make">Make it here in BoopBox</string>
+    <string name="gs_card_choose_share">Send a song from another app</string>
+    <string name="gs_card_make_t">Choose what this card plays</string>
+    <string name="gs_card_make_b">Paste a link, pick a file, record your voice or use Yoto.</string>
+    <string name="gs_card_hold_t">Hold a blank card to the back of the phone</string>
+    <string name="gs_card_hold_b">Keep it still for a moment. Nothing? Slide it slowly up and down the back.</string>
+    <string name="gs_card_done_t">🎉 Your card works!</string>
+    <string name="gs_card_done_b">Tap it on the phone any time to play it. What next?</string>
+    <string name="gs_card_done_pictures">Give each song a picture</string>
+    <string name="gs_card_done_sticker">Make a sticker for it</string>
+    <string name="gs_card_later_t">No card yet? No problem</string>
+    <string name="gs_card_later_b">Tap \"%1$s\". BoopBox keeps your card until you have one to put it on.</string>
+    <string name="gs_card_share_t">Send a song from another app</string>
+    <string name="gs_card_share_b">1. Open Spotify, YouTube or another app.\n2. Tap Share on a song or playlist.\n3. Pick BoopBox.</string>
+    <string name="gs_player_t">What touching the screen does</string>
+    <string name="gs_player_b">The whole screen is the button: nothing small to aim for.</string>
+    <string name="gz_tap">Tap the middle: play or pause</string>
+    <string name="gz_hold">Hold the middle: stop</string>
+    <string name="gz_top">Top: louder</string>
+    <string name="gz_bottom">Bottom: quieter</string>
+    <string name="gz_sides">Right: next song. Left: the one before</string>
+    <string name="gz_slide">Drag sideways: forward or back in the song</string>
+    <string name="gs_settings_in_t">You\'re in</string>
+    <string name="gs_settings_in_b">All the settings live here. This arrow takes you back to the player.</string>
+    <string name="gs_safe_pin_b">Then the gear asks for the PIN before it opens settings.</string>
+    <string name="gs_safe_lock_b">Home, Back and Recents stop working, so the phone stays in BoopBox. Android asks you to confirm the first time.</string>
+    <string name="gs_safe_unpin_t">This is your way back out</string>
+    <string name="gs_safe_unpin_b">\"%1$s\" gives you your phone back.</string>
+    <string name="gs_safe_volume_t">Drag to set the loudest it can go</string>
+    <string name="gs_safe_volume_b">It can\'t be turned up past this.</string>
+    <string name="gs_safe_grip_t">Choose \"%1$s\" to start with</string>
+    <string name="gs_safe_grip_b">BoopBox then ignores hands that are only holding the phone.</string>
+    <string name="gs_safe_ready_t">Ready to hand over</string>
+    <string name="gs_safe_ready_b">You can change any of this later in Settings → %1$s.</string>
+    <string name="gs_sleep_timer_t">Pick how long to play</string>
+    <string name="gs_sleep_timer_b">The music fades out at the end, then pauses.</string>
+    <string name="gs_sleep_light_t">Turn on the night light</string>
+    <string name="gs_sleep_light_b">The player screen glows softly. \"%1$s\" lights it only during bedtime hours.</string>
+    <string name="gs_bed_hours_b">That tells BoopBox when bedtime is.</string>
+    <string name="gs_bed_times_t">Set when bedtime starts and ends</string>
+    <string name="gs_bed_times_b">Tap a time to change it.</string>
+    <string name="gs_bed_what_t">During bedtime, BoopBox does this by itself</string>
+    <string name="gs_pictures_b">Choose a picture for the song: it shows while that song plays. Save the card when you\'re done. (A card with one song has no list like this.)</string>
+    <string name="gs_sticker_t">Tap the sticker</string>
+    <string name="gs_sticker_b">BoopBox makes it by itself from the card\'s picture and name. Tap it to see it full size.</string>
+    <string name="gs_design_open_t">Tap the sticker to open the sticker maker</string>
+    <string name="gs_design_open_b">Then tap anything on it to change it. Drag to move, pinch to resize.</string>
+    <string name="gs_share_icon_t">This button sends the card</string>
+    <string name="gs_share_icon_b">It packs the card into one .boop file you can send by WhatsApp, email or anything else.</string>
+    <string name="gs_share_receive_t">On their phone</string>
+    <string name="gs_share_receive_b">They open the file with BoopBox, then hold a blank card to their phone.</string>
+    <string name="gs_backup_b">Every card, song and setting in one file. Keep it somewhere safe. \"%1$s\" brings it all back.</string>
+    <string name="gs_shelf_switch_b">For when a card is lost or left at home.</string>
+    <string name="gs_shelf_use_t">Press and hold the logo</string>
+    <string name="gs_shelf_use_b">Your cards appear as pictures. Tap one to play it.</string>
+    <string name="gs_split_open_t">Open the card that plays one long file</string>
+    <string name="gs_split_open_b">In Settings → Cards. It works for a file, a recording or a single video.</string>
+    <string name="gs_split_find_b">You\'ll find it just under the file\'s name.</string>
+    <string name="gs_split_adjust_t">Mark where each song starts</string>
+    <string name="gs_split_adjust_b">Let BoopBox split at the silences, or tap \"Split here\" yourself. Then tap \"Use these songs\".</string>
+    <!-- The words on the little pictures -->
+    <string name="gs_art_hold">The back of the phone</string>
+    <string name="gs_art_share_1">1. Tap Share on a song</string>
+    <string name="gs_art_share_2">2. Pick BoopBox</string>
+    <string name="gs_art_bed_time">Bedtime starts</string>
+    <string name="gs_art_bed_quiet">Plays quieter</string>
+    <string name="gs_art_bed_timer">Sleep timer</string>
+    <string name="gs_art_bed_light">Night light</string>
+    <string name="guide_playback">What happens when a card is tapped or lifted?</string>
+    <string name="guide_playback_short">Playback settings</string>
+    <string name="guide_card_play">What do a card\'s play settings do?</string>
+    <string name="guide_card_play_short">How a card plays</string>
+    <string name="gs_card_name_t">Give it a name</string>
+    <string name="gs_card_name_b">It\'s often filled in from what you chose. Change it to anything you like: it shows on the player and on the sticker.</string>
+    <string name="gs_card_face_t">This is its sticker</string>
+    <string name="gs_card_face_b">BoopBox makes it from the card\'s picture and name, ready to print and stick on. Tap it any time later to change it.</string>
+    <string name="gs_card_lifted_t">What happens when the card is lifted off?</string>
+    <string name="gs_card_lifted_b">Stop: like a record, it plays while the card is on the phone.\nKeep playing: like a remote, one tap starts it and the card can go back on the shelf.</string>
+    <string name="gs_card_resume_t">And the next time it\'s tapped?</string>
+    <string name="gs_card_resume_b">Continue suits stories and podcasts. Start over suits music.</string>
+    <string name="gs_card_rest_t">The rest can wait</string>
+    <string name="gs_card_rest_b">Speed, a sleep timer just for this card, and shuffle on cards with many songs. They\'re fine as they are.</string>
+    <string name="gs_card_save_b">Then BoopBox asks for the card to put it on.</string>
+    <string name="gs_play_same_t">Tapping the playing card again pauses it</string>
+    <string name="gs_play_same_b">Tap it once more to carry on. Below: whether the picture stays on screen, and dragging to move through a song.</string>
+    <string name="gs_play_lifted_t">When a card is lifted off</string>
+    <string name="gs_play_lifted_b">Each card has its own choice: stop or keep playing. Here you can set one choice for every card instead, and how long a card that slipped has to be put back.</string>
+    <string name="gs_play_new_t">What new cards start with</string>
+    <string name="gs_play_new_b">Only for cards you make from now on. Each card keeps its own choice in its settings.</string>
+    <string name="gs_play_apps_t">Cards that open another app</string>
+    <string name="gs_play_apps_b">Spotify, YouTube and Audible play in their own app. BoopBox comes back to the front, and stops them going on to other songs.</string>
+    <plurals name="guides_steps">
+        <item quantity="one">%d step</item>
+        <item quantity="other">%d steps</item>
+    </plurals>
+    <plurals name="guides_parts">
+        <item quantity="one">%d part</item>
+        <item quantity="other">%d parts</item>
+    </plurals>
 </resources>

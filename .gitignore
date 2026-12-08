@@ -27,6 +27,7 @@
 
 # Local Claude Code config
 /.claude/
+preview/
 
 # device/tools/monitor.ps1 lets go of the serial port while this file exists
 device/tools/.monitor-pause

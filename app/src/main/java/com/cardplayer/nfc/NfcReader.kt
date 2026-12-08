@@ -6,6 +6,7 @@ import android.nfc.Tag
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import com.cardplayer.diag.DiagLog
 
 /**
  * Reader-mode NFC: works with any tag type (NTAG, Mifare, hotel cards, toys...)
@@ -46,6 +47,7 @@ class NfcReader(
     private val recheck = Runnable {
         val uid = watchedUid ?: return@Runnable
         if (reading && !watchLive && seenSinceEnable != uid) {
+            DiagLog.log("NFC", "recheck: $uid not found again since reader mode came back -> lifted")
             watchedUid = null
             onTagRemoved(uid)
         }
@@ -54,6 +56,7 @@ class NfcReader(
     private val callback = NfcAdapter.ReaderCallback { tag ->
         val uid = uidOf(tag)
         seenSinceEnable = uid
+        DiagLog.log("NFC", "tap $uid tech=${tag.techList.joinToString(",") { it.substringAfterLast('.') }}")
         onTag(uid, tag)
         watch(uid, tag)
     }
@@ -64,6 +67,7 @@ class NfcReader(
      */
     fun watch(uid: String, tag: Tag) {
         if (!wantRemovalEvents(uid)) {
+            DiagLog.log("NFC", "watch $uid: not watched (card keeps playing when lifted)")
             if (watchedUid == uid) watchedUid = null
             return
         }
@@ -71,14 +75,17 @@ class NfcReader(
         watchLive = true
         val watching = try {
             adapter?.ignore(tag, 1000, { removed(uid) }, null) == true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DiagLog.log("NFC", "watch $uid: ignore() threw ${e.javaClass.simpleName}: ${e.message}")
             false
         }
+        DiagLog.log("NFC", "watch $uid: ignore()=$watching")
         // Lifted while the tap was still being handled: the system has dropped the tag and will never call back.
         if (!watching) removed(uid)
     }
 
     private fun removed(uid: String) {
+        DiagLog.log("NFC", "removed $uid watched=${watchedUid == uid} readerMode=$reading")
         if (watchedUid != uid) return
         watchLive = false
         // Switching reader mode off (another app opened, screen off) also loses the tag: that isn't the card
@@ -102,13 +109,16 @@ class NfcReader(
             seenSinceEnable = null
             a.enableReaderMode(activity, callback, flags, extras)
             reading = true
+            DiagLog.log("NFC", "reader mode on" + (watchedUid?.let { " (watch lost for $it: rechecking)" }?.takeIf { !watchLive } ?: ""))
             // A card lying on the phone is found again within moments; one that isn't was lifted while we weren't looking.
             if (watchedUid != null && !watchLive) handler.postDelayed(recheck, 2000)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DiagLog.log("NFC", "reader mode failed: ${e.javaClass.simpleName}: ${e.message}")
         }
     }
 
     fun disable() {
+        DiagLog.log("NFC", "reader mode off")
         handler.removeCallbacks(recheck)
         reading = false
         try {

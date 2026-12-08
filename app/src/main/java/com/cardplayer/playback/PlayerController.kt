@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.cardplayer.diag.DiagLog
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.core.app.NotificationManagerCompat
@@ -32,6 +33,7 @@ import com.cardplayer.data.CardRepository
 import com.cardplayer.data.Clip
 import com.cardplayer.data.PodcastMode
 import com.cardplayer.data.PositionStore
+import com.cardplayer.data.Recordings
 import com.cardplayer.data.SettingsRepository
 import com.cardplayer.data.SourceType
 import com.cardplayer.link.LinkResolver
@@ -288,21 +290,30 @@ class PlayerController(
     /** The card the toddler is listening to was lifted off; act after the grace period. */
     fun onCardRemoved(uid: String) {
         val s = settings.value
-        val card = currentCard?.takeIf { it.uid == uid } ?: return
+        val card = currentCard?.takeIf { it.uid == uid }
+        if (card == null) {
+            DiagLog.log("LIFT", "$uid lifted: not the playing card (${currentCard?.uid ?: "none"}), ignored")
+            return
+        }
         cardOnPhone = false
         // In the car a card slides off the phone on every bump: carry on, and expect it straight back.
         if (s.carIgnoreCardLift && CarLink.connected) {
             cancelRemoval()
             liftIgnoredAt = SystemClock.elapsedRealtime()
+            DiagLog.log("LIFT", "$uid lifted: ignored, car screen connected")
             return
         }
         val mode = card.removedMode(s)
+        DiagLog.log("LIFT", "$uid lifted: mode=$mode grace=${s.cardRemovedGraceSeconds}s")
         if (mode == "nothing") return
         cancelRemoval()
         val r = Runnable {
             removalRunnable = null
             if (currentCard?.uid == uid) {
+                DiagLog.log("PLAY", "$mode after lift of $uid")
                 if (mode == "stop") stop() else pause()
+            } else {
+                DiagLog.log("LIFT", "$uid grace over: another card playing now, nothing done")
             }
         }
         removalRunnable = r
@@ -329,6 +340,7 @@ class PlayerController(
         cardOnPhone = tapped && card.removedMode(s) != "nothing"
         // Card lifted and put straight back: just keep going.
         if (removalRunnable != null && cur?.uid == card.uid) {
+            DiagLog.log("PLAY", "${card.uid} put back within grace: keeps playing")
             cancelRemoval()
             return
         }
@@ -337,7 +349,10 @@ class PlayerController(
         liftIgnoredAt = 0L
         if (tapped && liftedAt > 0L && cur?.uid == card.uid && _nowPlaying.value != null &&
             SystemClock.elapsedRealtime() - liftedAt < maxOf(s.cardRemovedGraceSeconds, 3) * 1000L
-        ) return
+        ) {
+            DiagLog.log("PLAY", "${card.uid} back in the car: keeps playing")
+            return
+        }
         // The card already playing in another app, seen again: NFC reader mode restarts every time we come back
         // to the front, so a card left on the phone "taps" again. Relaunching the app would bounce between the
         // two forever (and a toggle would pause it on every return).
@@ -346,10 +361,12 @@ class PlayerController(
             return
         }
         if (s.sameCardToggles && cur?.uid == card.uid && _nowPlaying.value != null) {
+            DiagLog.log("PLAY", "${card.uid} tapped again: toggle play/pause")
             togglePlayPause()
             return
         }
         startAt = null
+        DiagLog.log("PLAY", "start ${card.uid} tapped=$tapped lift=${card.removedMode(s)}")
         startCard(card)
     }
 
@@ -451,7 +468,7 @@ class PlayerController(
 
     /** A "continue where it left off" card carrying on after a pause replays the last few seconds. */
     private fun stepBackAfterBreak(c: MediaController) {
-        if (currentCard?.resume != true || pausedAt == 0L) return
+        if (currentCard?.continues != true || pausedAt == 0L) return
         val back = resumeRewindMs(SystemClock.elapsedRealtime() - pausedAt)
         if (back > 0) c.seekTo((c.currentPosition - back).coerceAtLeast(0L))
     }
@@ -518,8 +535,12 @@ class PlayerController(
     private fun chapterIndexAt(card: Card, positionMs: Long): Int =
         card.chapters.indexOfLast { it.startMs <= positionMs }.coerceAtLeast(0)
 
-    /** The Plus start / end cut of one track, or null (no cut, or no Plus). */
-    private fun clipOf(card: Card, trackKey: String): Clip? = if (Plus.isActive) card.clipFor(trackKey) else null
+    /**
+     * The start / end cut of one track, or null (no cut, or no Plus). Cuts are Plus, except the trimmed ends of
+     * a recording made in the card editor, which are free.
+     */
+    private fun clipOf(card: Card, trackKey: String): Clip? =
+        if (Plus.isActive || (trackKey == Card.MAIN_TRACK && Recordings.isRecording(card.uri))) card.clipFor(trackKey) else null
 
     /**
      * Where song [idx] of a split file / video really plays, in ms from the start of the file: its chapter,
@@ -850,7 +871,7 @@ class PlayerController(
             startIndex = from.first?.let { id -> items.indexOfFirst { it.mediaId == id } }?.takeIf { it >= 0 } ?: 0
             // Asked for a spot in the file; a cut track's positions count from its start cut.
             startPos = (from.second - items[startIndex].clippingConfiguration.startPositionMs).coerceAtLeast(0L)
-        } else if (card.resume) {
+        } else if (card.continues) {
             positions.get(card.uid)?.let { saved ->
                 val idx = items.indexOfFirst { it.mediaId == saved.mediaId }
                 if (idx >= 0) {
@@ -1276,7 +1297,7 @@ class PlayerController(
             if (playbackState == Player.STATE_ENDED) {
                 // Playlist finished: nothing else starts. Back to the idle screen.
                 if (_sleepAtTrackEnd.value) cancelSleep()
-                currentCard?.let { if (it.resume) positions.clear(it.uid) }
+                currentCard?.let { if (it.continues) positions.clear(it.uid) }
                 progressJob?.cancel()
                 _nowPlaying.value = null
                 currentCard = null
@@ -1369,7 +1390,7 @@ class PlayerController(
 
     private fun saveCurrentPosition() {
         val card = currentCard ?: return
-        if (!card.resume || externalPlaying) return
+        if (!card.continues || externalPlaying) return
         val c = controller ?: return
         val item = c.currentMediaItem ?: return
         val pos = c.currentPosition

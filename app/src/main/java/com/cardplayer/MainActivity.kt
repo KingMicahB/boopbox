@@ -17,6 +17,7 @@ import android.nfc.NdefRecord
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import com.cardplayer.nfc.CardTag
+import com.cardplayer.data.liftModeOrNull
 import com.cardplayer.data.SharedMedia
 import kotlin.concurrent.thread
 import android.os.Build
@@ -37,6 +38,7 @@ import kotlinx.coroutines.launch
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.cardplayer.diag.DiagLog
 import com.cardplayer.nfc.NfcReader
 import com.cardplayer.ui.AppRoot
 import com.cardplayer.ui.theme.BoopBoxTheme
@@ -74,7 +76,7 @@ class MainActivity : ComponentActivity(), PlayerController.ActivityHooks {
             wantRemovalEvents = { uid ->
                 val card = viewModel.cardRepo.get(uid)
                 val s = viewModel.settings.value
-                (card?.removedMode(s) ?: s.cardRemovedOverride ?: s.cardRemovedMode) != "nothing"
+                (card?.removedMode(s) ?: liftModeOrNull(s.cardRemovedOverride) ?: s.cardRemovedMode) != "nothing"
             }
         )
 
@@ -211,6 +213,7 @@ class MainActivity : ComponentActivity(), PlayerController.ActivityHooks {
         super.onResume()
         resumedAt = SystemClock.elapsedRealtime()
         cardSeenSinceResume = false
+        DiagLog.log("APP", "in front")
         if (!BoopBoxApp.get(this).box.pairing.value) nfcReader?.enable()
         BoopBoxApp.get(this).box.retry()
         publishNfcState()
@@ -231,6 +234,7 @@ class MainActivity : ComponentActivity(), PlayerController.ActivityHooks {
     }
 
     override fun onPause() {
+        DiagLog.log("APP", "in background")
         nfcReader?.disable()
         try {
             unregisterReceiver(nfcStateReceiver)
@@ -290,6 +294,7 @@ class MainActivity : ComponentActivity(), PlayerController.ActivityHooks {
             intent.getParcelableExtra(NfcAdapter.EXTRA_TAG)
         }
         val uid = tag?.let { NfcReader.uidOf(it) } ?: return
+        DiagLog.log("NFC", "tap $uid from outside the app ($action)")
         @Suppress("DEPRECATION")
         val ndef: NdefMessage? = if (Build.VERSION.SDK_INT >= 33) {
             intent.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java)?.firstOrNull()
