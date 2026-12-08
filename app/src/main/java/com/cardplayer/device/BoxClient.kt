@@ -26,7 +26,9 @@ import javax.net.SocketFactory
 class BoxClient(
     private val sockets: SocketFactory,
     val address: InetAddress,
-    private val port: Int = 80
+    private val port: Int = 80,
+    /** On the home network the box only listens to the phone that carries the key of this visit (http.h). */
+    private val key: String? = null
 ) {
     /** What the box says about itself (`GET /info`). */
     @Serializable
@@ -68,13 +70,16 @@ class BoxClient(
      */
     fun command(json: String): String {
         val bytes = json.toByteArray()
-        return ok(call("POST", "/cmd", bytes.size.toLong(), contentType = "application/json") { it.write(bytes) })
+        BoxLog.toBox("WiFi", json)
+        return ok(call("POST", "/cmd", bytes.size.toLong(), contentType = "application/json") { it.write(bytes) }).also { BoxLog.fromBox("WiFi", it) }
     }
 
     /** Writes [length] bytes from [source] to [path] on the box's SD card. [onSent] hears every chunk's size. */
     fun put(path: String, length: Long, source: InputStream, onSent: (Int) -> Unit = {}) {
         // The path goes in the address itself: the box only reads "?path=" once an upload's body has arrived.
         val target = "/files" + path.split('/').joinToString("/") { encode(it).replace("+", "%20") }
+        BoxLog.toBox("WiFi", "PUT $path ($length bytes)")
+        val began = System.currentTimeMillis()
         ok(call("PUT", target, length, timeoutMs = 60_000) { out ->
             val buffer = ByteArray(16 * 1024)
             var left = length
@@ -86,6 +91,8 @@ class BoxClient(
                 onSent(n)
             }
         })
+        val took = (System.currentTimeMillis() - began).coerceAtLeast(1)
+        BoxLog.fromBox("WiFi", "took $path in $took ms (${length / 1024 * 1000 / took} KB/s)")
     }
 
     private fun ok(reply: Reply): String {
@@ -114,6 +121,7 @@ class BoxClient(
             socket.soTimeout = timeoutMs
             val out = BufferedOutputStream(socket.getOutputStream(), 32 * 1024)
             val head = StringBuilder("$method $target HTTP/1.1\r\nHost: ${address.hostAddress}\r\nConnection: close\r\n")
+            if (key != null) head.append("X-Box-Key: $key\r\n")
             if (body != null) head.append("Content-Type: $contentType\r\nContent-Length: $length\r\n")
             out.write(head.append("\r\n").toString().toByteArray(Charsets.US_ASCII))
             body?.invoke(out)

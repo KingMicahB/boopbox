@@ -1,10 +1,12 @@
 package com.cardplayer.device
 
+import android.os.SystemClock
 import android.util.Log
 import com.cardplayer.BoopBoxApp
 import com.cardplayer.R
 import com.cardplayer.data.AppSettings
 import com.cardplayer.data.Card
+import com.cardplayer.data.SourceType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,11 +29,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.File
 import java.io.IOException
 import java.net.InetAddress
+import java.security.SecureRandom
 import java.util.TimeZone
 import kotlin.math.roundToInt
 
@@ -52,11 +57,30 @@ data class BoxState(
     val bedtime: Boolean = false,
     /** Seconds left on the sleep timer (0 = none). */
     val sleepSec: Int = 0,
-    val fromPhone: Boolean = false
+    val fromPhone: Boolean = false,
+    /** The song is loaded but not sounding yet: it is still on its way from the phone. */
+    val waiting: Boolean = false
 )
 
 /** A card on its way to the box. */
 data class BoxSending(val cardName: String, val progress: Float)
+
+/**
+ * The box tried the Wi-Fi the phone is on and could not use it: [reason] is "none" (it knows no network that is
+ * here), "password" (it knows one, and could not get in) or "phone" (it got in, and could not reach the phone
+ * there). [seen] are the networks the box can hear, strongest first: one of them is the one to give it.
+ */
+data class BoxWifiAsk(val reason: String, val seen: List<String>)
+
+/** The box looking around for Wi-Fi networks, so the grown-up can pick one to give it ([BoxManager.scanNetworks]). */
+sealed interface BoxScan {
+    /** The box is off Bluetooth for a few seconds, listening. */
+    data object Looking : BoxScan
+    /** What it can hear, strongest first (may be empty). */
+    data class Found(val seen: List<String>) : BoxScan
+    /** It did not come back with an answer: the name has to be typed. */
+    data object Failed : BoxScan
+}
 
 /**
  * The phone's side of the BoopBox speaker box: pairing, the Bluetooth link, what the box is doing right now,
@@ -90,6 +114,14 @@ class BoxManager(private val app: BoopBoxApp) {
 
     private val _sending = MutableStateFlow<BoxSending?>(null)
     val sending: StateFlow<BoxSending?> = _sending.asStateFlow()
+
+    private val _networks = MutableStateFlow<List<String>>(emptyList())
+    /** The Wi-Fi networks the box knows, by name (as it last said). */
+    val networks: StateFlow<List<String>> = _networks.asStateFlow()
+
+    private val _wifiAsk = MutableStateFlow<BoxWifiAsk?>(null)
+    /** Set when the grown-up should be asked for a Wi-Fi password (see [BoxWifiAsk]). */
+    val wifiAsk: StateFlow<BoxWifiAsk?> = _wifiAsk.asStateFlow()
 
     /** The pairing screen is up: the app's own card reading is off, so the phone can be tapped on the box. */
     val pairing = MutableStateFlow(false)
@@ -159,6 +191,21 @@ class BoxManager(private val app: BoopBoxApp) {
                 val box = store.box.value
                 val name = event.str("name")
                 if (box != null && name != null && name != box.label) store.save(box.copy(label = name))
+                event["nets"]?.let { nets -> _networks.value = try { nets.jsonArray.map { it.jsonPrimitive.content } } catch (_: Exception) { emptyList() } }
+            }
+            "nets" -> if (_scan.value is BoxScan.Looking) {
+                val seen = try { event["seen"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty() } catch (_: Exception) { emptyList() }
+                _scan.value = BoxScan.Found(seen)
+            }
+            "wififail" -> {
+                val seen = try { event["seen"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty() } catch (_: Exception) { emptyList() }
+                val reason = event.str("why").orEmpty()
+                BoxLog.note(TAG, "the box could not use the home Wi-Fi: $reason; it hears $seen")
+                // ("phone": the network keeps its devices apart; "join": it would not let the box in just now. A password would not help.)
+                if (reason == "none" || reason == "password") {
+                    _wifiAsk.value = BoxWifiAsk(reason, seen)
+                    BoxWifiNotice.show(app)
+                }
             }
             "state" -> _state.value = parseState(event)
             "card" -> event.str("uid")?.let { uid -> scope.launch { onCardAsked(uid) } }
@@ -178,7 +225,8 @@ class BoxManager(private val app: BoopBoxApp) {
         volumeLimit = o.int("limit") ?: 33,
         bedtime = o.int("bed") == 1,
         sleepSec = o.int("sleep") ?: 0,
-        fromPhone = o.int("fromPhone") == 1
+        fromPhone = o.int("fromPhone") == 1,
+        waiting = o.int("wait") == 1
     )
 
     /** The phone's volume limit and bedtime, in the box's terms (its volume runs 0..33). */
@@ -256,87 +304,172 @@ class BoxManager(private val app: BoopBoxApp) {
 
     /** The box was given a card it has not got (or only part of). */
     private suspend fun onCardAsked(uid: String) {
+        val asked = SystemClock.elapsedRealtime()
         val card = app.cards.get(uid)
-        val hasSongs = card != null && try {
-            withContext(Dispatchers.IO) { BoxSend.tracksOf(app, card).isNotEmpty() }
+        // (Worked out once and handed on: for a long audiobook, asking the phone about the file takes a moment.)
+        val tracks = if (card == null || !BoxSend.canSend(card)) emptyList() else try {
+            var found = withContext(Dispatchers.IO) { BoxSend.tracksOf(app, card) }
+            if (card.sourceType == SourceType.PODCAST || card.sourceType == SourceType.YOTO) {
+                // The phone may have to download it first (a new episode, a card never played here). That can take
+                // a while: the box is told now that the card is coming, so it does not give up on the phone.
+                say(buildJsonObject {
+                    put("c", "coming")
+                    put("uid", uid)
+                })
+                BoxSend.prepare(app, card)
+                found = withContext(Dispatchers.IO) { BoxSend.tracksOf(app, card) }
+            }
+            found
         } catch (_: Exception) {
-            false
+            emptyList()
         }
-        if (card == null || !hasSongs) {
-            Log.i(TAG, "the box asked for $uid: nothing here for it")
+        if (card == null || tracks.isEmpty()) {
+            BoxLog.note(TAG, "the box asked for $uid: nothing here for it")
             say(buildJsonObject {
                 put("c", "nocard")
                 put("uid", uid)
             })
             return
         }
-        Log.i(TAG, "the box asked for $uid: sending ${card.displayName(app)}")
+        BoxLog.note(TAG, "the box asked for $uid: sending ${card.displayName(app)}")
         try {
-            sendCard(card)
+            sendCard(card, tracks, asked)
         } catch (e: Exception) {
-            Log.w(TAG, "could not send $uid", e)
+            BoxLog.trouble(TAG, "could not send $uid", e)
             _notices.tryEmit(app.getString(R.string.msg_box_failed, e.message ?: app.getString(R.string.msg_something_went_wrong)) to true)
         }
     }
 
     /**
-     * Puts [card] on the box: has the box open its hotspot, joins it, lets the box play from the phone at once,
-     * and copies the files. Throws IllegalStateException with a reason in words when it can't.
+     * Puts [card] on the box: gets the box onto Wi-Fi (the network the phone is on anyway when the box knows it,
+     * else the box's own hotspot), lets the box play from the phone at once, and copies the files. Throws
+     * IllegalStateException with a reason in words when it can't.
+     *
+     * [known] are the card's songs when they have been worked out already; [askedAt] is when the box asked
+     * (for the log: how long each step took).
      */
-    suspend fun sendCard(card: Card) = sendLock.withLock {
+    suspend fun sendCard(card: Card, known: List<BoxSend.Track>? = null, askedAt: Long = SystemClock.elapsedRealtime()) = sendLock.withLock {
         val box = store.box.value ?: throw IllegalStateException(app.getString(R.string.msg_box_not_paired))
         if (!BoxSend.uidPattern.matches(card.uid)) throw IllegalStateException(app.getString(R.string.msg_box_not_nfc))
         val name = card.displayName(app)
+        fun mark(what: String) = BoxLog.note(TAG, "send ${card.uid}: $what (${SystemClock.elapsedRealtime() - askedAt} ms)")
         _sending.value = BoxSending(name, 0f)
         var poll: Job? = null
+        var server: BoxMediaServer? = null
         try {
-            val tracks = withContext(Dispatchers.IO) { BoxSend.tracksOf(app, card) }
+            val tracks = known ?: run {
+                BoxSend.prepare(app, card)  // (a podcast or Yoto card: the phone downloads what it has not got yet)
+                withContext(Dispatchers.IO) { BoxSend.tracksOf(app, card) }
+            }
             if (tracks.isEmpty()) throw IllegalStateException(app.getString(R.string.msg_box_nothing))
             // The box may be a moment away from being signed in (it has just woken up, say).
             if (withTimeoutOrNull(8000) { while (!link.signedIn.value) delay(100) } == null) {
                 throw IllegalStateException(app.getString(R.string.msg_box_not_found))
             }
-            link.request(buildJsonObject {
-                put("c", "wifi")
-                put("on", 1)
+            // "It is coming": the box makes its little sound, so the child knows the card was understood.
+            link.send(buildJsonObject {
+                put("c", "coming")
+                put("uid", card.uid)
             })
-            val network = wifi.join(box) ?: throw IllegalStateException(app.getString(R.string.msg_box_no_wifi))
+            val names = BoxSend.fileNames(tracks)
+            val files = names.zip(tracks).toMap()
+            val key = ByteArray(16).also { SecureRandom().nextBytes(it) }.let(PairedBox::toHex)
+            mark("songs known, asking the box for Wi-Fi")
+
+            // First choice: the Wi-Fi the phone is on anyway, if the box knows it. The phone stays where it is.
+            var client: BoxClient? = null
+            val home = wifi.home()
+            var hotspotAsked = false
+            if (home != null && _networks.value.isNotEmpty()) {
+                val s = withContext(Dispatchers.IO) { BoxMediaServer(home.second, files, key) }
+                server = s
+                val answer = link.request(buildJsonObject {
+                    put("c", "wifi")
+                    put("on", 1)
+                    put("home", 1)
+                    put("phone", home.second.hostAddress)
+                    put("port", s.port)
+                    put("key", key)
+                })
+                if (answer.int("home") == 1) {
+                    val boxAddress = withTimeoutOrNull(HOME_WAIT_MS) { s.here.await() }
+                    if (boxAddress != null) {
+                        mark("the box is on the home Wi-Fi at ${boxAddress.hostAddress}")
+                        client = BoxClient(home.first.socketFactory, boxAddress, key = key)
+                    } else {
+                        // The box goes back to Bluetooth by itself and says why (onEvent, "wififail").
+                        mark("the home Wi-Fi did not work, waiting for the box to come back")
+                        s.stop()
+                        server = null
+                        link.open(box, now = true)
+                        if (withTimeoutOrNull(30_000) { while (!link.signedIn.value) delay(100) } == null) {
+                            throw IllegalStateException(app.getString(R.string.msg_box_not_found))
+                        }
+                    }
+                } else {
+                    s.stop()
+                    server = null
+                    hotspotAsked = true  // the box knows no network after all and is opening its hotspot
+                }
+            }
+
+            // Otherwise the box's own hotspot, which the phone has to move over to.
+            if (client == null) {
+                if (!hotspotAsked) {
+                    link.request(buildJsonObject {
+                        put("c", "wifi")
+                        put("on", 1)
+                    })
+                }
+                // The box drops Bluetooth as its hotspot comes up. Asking Android for the hotspot before it is on the
+                // air costs dear: Android looks once, finds nothing, and only looks again many seconds later.
+                withTimeoutOrNull(3000) { while (link.signedIn.value) delay(50) }
+                delay(HOTSPOT_START_MS)
+                mark("asking Android for the box's hotspot")
+                val network = wifi.join(box) ?: throw IllegalStateException(app.getString(R.string.msg_box_no_wifi))
+                mark("on the box's hotspot")
+                client = BoxClient(network.socketFactory, InetAddress.getByName(HOTSPOT_ADDRESS))
+                server = wifi.addressOn(network)?.let { withContext(Dispatchers.IO) { BoxMediaServer(it, files, key) } }
+            }
+
+            val over = client
+            val songs = server
             withContext(Dispatchers.IO) {
-                val client = BoxClient(network.socketFactory, InetAddress.getByName(HOTSPOT_ADDRESS))
-                val info = waitForBox(client)
+                val info = waitForBox(over)
                 if (!info.sd) throw IllegalStateException(app.getString(R.string.msg_box_no_sd))
-                overWifi = client
+                overWifi = over
+                if (songs != null) {
+                    // From here the box can play any song of the card, landed or not.
+                    takeStateFrom(over.command(buildJsonObject {
+                        put("c", "incoming")
+                        put("uid", card.uid)
+                        put("base", songs.base)
+                        put("names", names.joinToString(","))
+                    }.toString()))
+                    mark("told the box where the songs are")
+                    // The first song gets a head start: the copying would crowd it off the box's small Wi-Fi.
+                    val playing = waitUntilPlaying(over, card.uid)
+                    mark(if (playing) "the box is playing from the phone" else "the box is not playing (card lifted, or slow to start)")
+                }
                 poll = scope.launch {
                     while (isActive) {
                         delay(2000)
                         say(buildJsonObject { put("c", "state") })
                     }
                 }
-                val names = BoxSend.fileNames(tracks)
-                val server = wifi.addressOn(network)?.let { BoxMediaServer(it, names.zip(tracks).toMap()) to it }
-                try {
-                    if (server != null) {
-                        // From here the box can play any song of the card, landed or not.
-                        client.command(buildJsonObject {
-                            put("c", "incoming")
-                            put("uid", card.uid)
-                            put("base", "http://${server.second.hostAddress}:${server.first.port}/${card.uid}/")
-                            put("names", names.joinToString(","))
-                        }.toString())
-                    }
-                    BoxSend.sync(client, card.uid, name, tracks, card.chapters.map { it.startMs to it.title }) {
-                        _sending.value = BoxSending(name, it)
-                    }
-                    takeStateFrom(client.command(buildJsonObject {
-                        put("c", "done")
-                        put("uid", card.uid)
-                    }.toString()))
-                } finally {
-                    server?.first?.stop()
+                // (A book that was cut into its chapters has them as files now: no chapter marks to send along.)
+                val marks = if (card.sourceType == SourceType.LOCAL_FILE && tracks.size > 1) emptyList() else card.chapters.map { it.startMs to it.title }
+                BoxSend.sync(over, card.uid, name, tracks, marks) {
+                    _sending.value = BoxSending(name, it)
                 }
+                mark("all copied")
+                takeStateFrom(over.command(buildJsonObject {
+                    put("c", "done")
+                    put("uid", card.uid)
+                }.toString()))
                 // Back to Bluetooth, on both sides.
                 try {
-                    client.command("""{"c":"wifi","on":0}""")
+                    over.command("""{"c":"wifi","on":0}""")
                 } catch (_: IOException) {
                 }
             }
@@ -347,6 +480,7 @@ class BoxManager(private val app: BoopBoxApp) {
             throw IllegalStateException(app.getString(R.string.msg_box_lost))
         } finally {
             poll?.cancel()
+            server?.stop()
             overWifi = null
             wifi.leave()
             _sending.value = null
@@ -354,15 +488,116 @@ class BoxManager(private val app: BoopBoxApp) {
         }
     }
 
+    /**
+     * Waits a few seconds for the box to be sounding the card's first song. False = it is not going to just now
+     * (the card is no longer on the box, or the song is slow to start): the copying goes ahead either way.
+     */
+    private fun waitUntilPlaying(client: BoxClient, uid: String): Boolean {
+        val until = SystemClock.elapsedRealtime() + HEAD_START_MS
+        while (true) {
+            val s = _state.value
+            if (s == null || s.playingUid != uid || !s.loaded || s.paused) return false
+            if (!s.waiting && (!s.fromPhone || s.positionSec >= 1)) return true
+            if (SystemClock.elapsedRealtime() >= until) return false
+            Thread.sleep(250)
+            try {
+                takeStateFrom(client.command("""{"c":"state"}"""))
+            } catch (_: IOException) {
+                return false
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- the Wi-Fi networks the box knows
+
+    /**
+     * Gives the box a Wi-Fi network to fetch cards over (the one the phone is on at home, say), or a new password
+     * for one it knows. The password goes scrambled with the box's secret: the Bluetooth link itself is not secret.
+     */
+    fun addNetwork(ssid: String, password: String) {
+        val box = store.box.value ?: return
+        scope.launch {
+            val nonce = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            val plain = password.toByteArray()
+            val mixed = ByteArray(plain.size)
+            for (i in plain.indices step 32) {
+                val stream = box.mac("boopbox-wifi".toByteArray() + nonce + byteArrayOf((i / 32).toByte()))
+                for (j in i until minOf(i + 32, plain.size)) mixed[j] = (plain[j].toInt() xor stream[j - i].toInt()).toByte()
+            }
+            val sent = plain.size <= 64 && say(buildJsonObject {
+                put("c", "netadd")
+                put("ssid", ssid.trim())
+                put("nonce", PairedBox.toHex(nonce))
+                put("pass", PairedBox.toHex(mixed))
+            }) && say(buildJsonObject { put("c", "get") })
+            if (sent) {
+                _wifiAsk.value = null
+                BoxWifiNotice.clear(app)
+                _notices.tryEmit(app.getString(R.string.box_wifi_saved, ssid.trim()) to false)
+            } else {
+                _notices.tryEmit(app.getString(R.string.msg_box_failed, app.getString(R.string.msg_box_not_found)) to true)
+            }
+        }
+    }
+
+    fun forgetNetwork(ssid: String) {
+        scope.launch {
+            say(buildJsonObject {
+                put("c", "netdel")
+                put("ssid", ssid)
+            })
+            say(buildJsonObject { put("c", "get") })
+        }
+    }
+
+    /** The grown-up has seen the question about the Wi-Fi and does not want to answer it now. */
+    private val _scan = MutableStateFlow<BoxScan?>(null)
+    /** Set while the grown-up is adding a network: the box's look around, and what it found. */
+    val scan: StateFlow<BoxScan?> = _scan.asStateFlow()
+
+    /**
+     * Has the box look around for Wi-Fi networks. It can only do that with Bluetooth off, so it goes away for a few
+     * seconds and says what it heard when it is back ([scan] goes from Looking to Found, or to Failed).
+     */
+    fun scanNetworks() {
+        val box = store.box.value ?: return
+        if (_scan.value is BoxScan.Looking) return
+        _scan.value = BoxScan.Looking
+        scope.launch {
+            val asked = try {
+                link.request(buildJsonObject { put("c", "scan") }).str("e") == "ok"
+            } catch (_: Exception) {
+                false
+            }
+            if (asked) {
+                // The box drops Bluetooth, looks, and comes back: be quick to find it again.
+                withTimeoutOrNull(4000) { while (link.signedIn.value) delay(50) }
+                link.open(box, now = true)
+                withTimeoutOrNull(SCAN_WAIT_MS) { while (_scan.value is BoxScan.Looking) delay(100) }
+            }
+            if (_scan.value is BoxScan.Looking) _scan.value = BoxScan.Failed
+        }
+    }
+
+    /** The grown-up is done with (or has given up on) adding a network. */
+    fun endScan() {
+        _scan.value = null
+    }
+
+    fun dismissWifiAsk() {
+        _wifiAsk.value = null
+        BoxWifiNotice.clear(app)
+    }
+
     /** The hotspot takes a second or two to answer after the phone has joined it. */
     private fun waitForBox(client: BoxClient): BoxClient.Info {
         var last: Exception? = null
-        repeat(12) {
+        repeat(25) {
             try {
                 return client.info(timeoutMs = 2000)
             } catch (e: Exception) {
                 last = e
-                Thread.sleep(500)
+                Thread.sleep(200)
             }
         }
         throw IOException("the box did not answer on its hotspot", last)
@@ -371,5 +606,13 @@ class BoxManager(private val app: BoopBoxApp) {
     private companion object {
         const val TAG = "BoxManager"
         const val HOTSPOT_ADDRESS = "192.168.4.1"
+        /** How long the box gets to join the home Wi-Fi and call the phone (it gives up by itself a little sooner). */
+        const val HOME_WAIT_MS = 26_000L
+        /** How long the box gets to look around for networks and be back on Bluetooth. */
+        const val SCAN_WAIT_MS = 40_000L
+        /** From the box dropping Bluetooth to its hotspot being on the air. */
+        const val HOTSPOT_START_MS = 700L
+        /** How long the first song gets to start playing from the phone before the copying begins. */
+        const val HEAD_START_MS = 6_000L
     }
 }

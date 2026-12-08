@@ -351,6 +351,10 @@ void readerTask(void *) {
       if (!readerPaused) fieldIsOff = false;
       continue;
     }
+    if (radioChanging) {  // Bluetooth and Wi-Fi are changing places: a look now would get no answer
+      vTaskDelay(pdMS_TO_TICKS(40));
+      continue;
+    }
     readerPoll();
     if (napping) napBetweenLooks();  // low power: sleep until the next look (see power.h)
     else vTaskDelay(pdMS_TO_TICKS(readerGapMs));

@@ -37,7 +37,7 @@ class BoxPairingTest {
     @Test
     fun mediaServerHandsOutSongsWholeAndInParts() {
         val song = ByteArray(5000) { (it % 251).toByte() }
-        val server = BoxMediaServer(InetAddress.getLoopbackAddress(), mapOf("001.mp3" to BoxSend.Track("One", "mp3", song.size.toLong()) { song.inputStream() }))
+        val server = BoxMediaServer(InetAddress.getLoopbackAddress(), mapOf("001.mp3" to BoxSend.Track("One", "mp3", song.size.toLong()) { song.inputStream() }), key = "04A1B2C3")
         try {
             val whole = get(server.port, "GET /04A1B2C3/001.mp3 HTTP/1.1\r\nHost: x\r\n\r\n")
             assertEquals("HTTP/1.1 200 OK", whole.first.lineSequence().first())
@@ -52,6 +52,14 @@ class BoxPairingTest {
 
             val missing = get(server.port, "GET /04A1B2C3/002.mp3 HTTP/1.1\r\nHost: x\r\n\r\n")
             assertEquals("HTTP/1.1 404 Not Found", missing.first.lineSequence().first())
+
+            // Without the key of this visit nothing is handed out; with it, the box can also say "here I am".
+            val stranger = get(server.port, "GET /FFFFFFFF/001.mp3 HTTP/1.1\r\nHost: x\r\n\r\n")
+            assertEquals("HTTP/1.1 404 Not Found", stranger.first.lineSequence().first())
+            assertEquals(false, server.here.isCompleted)
+            val here = get(server.port, "GET /04A1B2C3/here HTTP/1.0\r\nHost: x\r\n\r\n")
+            assertEquals("HTTP/1.1 200 OK", here.first.lineSequence().first())
+            assertEquals(true, server.here.isCompleted)
         } finally {
             server.stop()
         }

@@ -1,6 +1,7 @@
 package com.cardplayer.device
 
 import android.util.Log
+import kotlinx.coroutines.CompletableDeferred
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -16,13 +17,18 @@ import kotlin.concurrent.thread
  * songs, so the box can start playing the first one straight from the phone while the files are still being
  * copied to its SD card.
  *
- * It listens on the phone's address on the box's hotspot only, and serves nothing but the files it was given,
- * by the names the box knows them by ("001.mp3"…). `Range` requests are answered, since the box's player asks
+ * It listens on the phone's address on the network it shares with the box only (the box's hotspot, or the home
+ * Wi-Fi), and serves nothing but the files it was given, by the names the box knows them by ("001.mp3"…), to
+ * whoever knows the key of this visit. `Range` requests are answered, since the box's player asks
  * for a part of a file when it jumps around in one.
  */
-class BoxMediaServer(address: InetAddress, private val files: Map<String, BoxSend.Track>) {
+class BoxMediaServer(address: InetAddress, private val files: Map<String, BoxSend.Track>, private val key: String) {
     private val server = ServerSocket(0, 8, address)
     val port: Int get() = server.localPort
+    /** Where the songs are to be had: every address starts with the key of this visit, so nobody else can listen in. */
+    val base: String = "http://${address.hostAddress}:${server.localPort}/$key/"
+    /** On the home network the box calls the phone once it has joined ("here I am"): this is the address it called from. */
+    val here = CompletableDeferred<InetAddress>()
     @Volatile
     private var running = true
 
@@ -38,7 +44,7 @@ class BoxMediaServer(address: InetAddress, private val files: Map<String, BoxSen
                     try {
                         socket.use(::answer)
                     } catch (e: Exception) {
-                        Log.i(TAG, "a song stopped being read: ${e.message}")
+                        BoxLog.note(TAG, "a song stopped being read: ${e.message}")
                     }
                 }
             }
@@ -70,8 +76,16 @@ class BoxMediaServer(address: InetAddress, private val files: Map<String, BoxSen
         }
         val parts = request.split(' ')
         val out = socket.getOutputStream()
-        val name = URLDecoder.decode(parts.getOrNull(1).orEmpty().substringBefore('?').substringAfterLast('/'), "UTF-8")
+        val path = parts.getOrNull(1).orEmpty().substringBefore('?').trim('/').split('/')
+        val name = if (path.size == 2 && path[0] == key) URLDecoder.decode(path[1], "UTF-8") else ""
+        if (name == "here" && parts.getOrNull(0) == "GET") {
+            here.complete(socket.inetAddress)
+            out.write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+            out.flush()
+            return
+        }
         val track = files[name]
+        BoxLog.note(TAG, "the box asks for ${name.ifEmpty { "something else" }} from byte $from")
         if (parts.getOrNull(0) != "GET" && parts.getOrNull(0) != "HEAD" || track == null) {
             out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             return

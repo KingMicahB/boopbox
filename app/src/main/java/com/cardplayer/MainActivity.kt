@@ -87,6 +87,8 @@ class MainActivity : ComponentActivity(), PlayerController.ActivityHooks {
                     setKeepScreenOn = ::setKeepScreenOn,
                     setChildLock = ::setChildLock
                 )
+                // The speaker box could not use the Wi-Fi here: ask for its password, wherever the app is.
+                com.cardplayer.ui.settings.BoxWifiPopup(BoopBoxApp.get(this@MainActivity).box)
             }
         }
 

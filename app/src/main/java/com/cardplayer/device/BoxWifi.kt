@@ -50,7 +50,7 @@ class BoxWifi(private val context: Context) {
             }
 
             override fun onLost(network: Network) {
-                Log.i(TAG, "the box's hotspot is gone")
+                BoxLog.note(TAG, "the box's hotspot is gone")
             }
         }
         callback = cb
@@ -60,10 +60,26 @@ class BoxWifi(private val context: Context) {
             if (network == null) leave()
             network
         } catch (e: Exception) {
-            Log.w(TAG, "could not ask for the box's hotspot", e)
+            BoxLog.trouble(TAG, "could not ask for the box's hotspot", e)
             leave()
             null
         }
+    }
+
+    /**
+     * The Wi-Fi network the phone is on anyway (home, say) and the phone's address on it; null when it is on none.
+     * The box may be able to join the same one, and then the phone need not leave it for the box's hotspot.
+     */
+    @Suppress("DEPRECATION")
+    fun home(): Pair<Network, InetAddress>? {
+        for (network in cm.allNetworks) {
+            val caps = cm.getNetworkCapabilities(network) ?: continue
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+            val address = addressOn(network) ?: continue
+            if (address.hostAddress?.startsWith("192.168.4.") == true) continue  // that is a box's hotspot
+            return network to address
+        }
+        return null
     }
 
     /** This phone's own address on [network] (the box fetches songs from it). */

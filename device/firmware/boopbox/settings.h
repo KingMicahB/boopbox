@@ -23,6 +23,56 @@ struct Settings {
 Preferences prefs;
 uint32_t settingsDirtyMs = 0;  // when something changed that is not saved yet (0 = all saved)
 
+// The Wi-Fi networks the box may join to fetch songs (hotspot.h). The phone hands them over.
+struct KnownNet {
+  char ssid[33];
+  char pass[65];
+};
+const int MAX_NETS = 4;
+KnownNet nets[MAX_NETS];
+int netCount = 0;
+
+void netsLoad() {
+  size_t got = prefs.getBytes("nets", nets, sizeof nets);
+  netCount = got % sizeof(KnownNet) == 0 ? (int)(got / sizeof(KnownNet)) : 0;
+  for (int i = 0; i < netCount; i++) {
+    nets[i].ssid[sizeof nets[i].ssid - 1] = 0;
+    nets[i].pass[sizeof nets[i].pass - 1] = 0;
+  }
+}
+
+void netsSave() {
+  if (netCount) prefs.putBytes("nets", nets, sizeof(KnownNet) * netCount);
+  else prefs.remove("nets");
+}
+
+int netFind(const char *ssid) {
+  for (int i = 0; i < netCount; i++)
+    if (strcmp(nets[i].ssid, ssid) == 0) return i;
+  return -1;
+}
+
+bool netForget(const char *ssid) {
+  int at = netFind(ssid);
+  if (at < 0) return false;
+  for (int i = at; i + 1 < netCount; i++) nets[i] = nets[i + 1];
+  netCount--;
+  netsSave();
+  return true;
+}
+
+// Remembers a network (or its new password). With the list full the oldest one makes room.
+bool netAdd(const char *ssid, const char *pass) {
+  if (!ssid[0] || strlen(ssid) > 32 || strlen(pass) > 64) return false;
+  netForget(ssid);
+  if (netCount == MAX_NETS) netForget(nets[0].ssid);
+  strlcpy(nets[netCount].ssid, ssid, sizeof nets[netCount].ssid);
+  strlcpy(nets[netCount].pass, pass, sizeof nets[netCount].pass);
+  netCount++;
+  netsSave();
+  return true;
+}
+
 void settingsLoad() {
   prefs.begin("boopbox", false);
   settings.volume = prefs.getUChar("vol", settings.volume);
@@ -37,6 +87,7 @@ void settingsLoad() {
   settings.paired = prefs.getBool("paired", false);
   if (prefs.isKey("name")) prefs.getString("name", settings.name, sizeof settings.name);
   settings.haveSecret = prefs.getBytes("secret", settings.secret, sizeof settings.secret) == sizeof settings.secret;
+  netsLoad();
 }
 
 void settingsSave() {

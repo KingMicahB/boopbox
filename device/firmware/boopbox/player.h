@@ -20,15 +20,34 @@ volatile bool trackEnded = false;  // the library reached the end of the song
 bool audioChatty = false;
 uint32_t sleepAtMs = 0;            // the sleep timer: playing pauses then (0 = no timer)
 
+// A song that is still on its way from the phone is waited for, not skipped: the player task
+// tries it again (from the SD card once it has landed there, else from the phone) until it
+// plays, or until the phone has stopped sending.
+bool trackWaiting = false;         // tracks[trackIndex] could not be opened yet
+uint32_t waitTriedMs = 0;          // when it was last tried,
+uint32_t waitStreamMs = 0;         // and when it was last asked of the phone
+uint32_t resumeAtSec = 0;          // where to pick it up (a song from the phone that broke off part-way)
+uint32_t seekWhenReadySec = 0;     // a song from the phone is jumped to here once it has begun to play
+uint32_t heardSec = 0;             // how far the song had got, and how long it is, as last seen while it ran
+uint32_t heardOfSec = 0;
+
+// The box's own two sounds (further down): one of them is sounding, and it took the place of a
+// paused song, which has to be opened again to carry on.
+bool jingleOn = false;
+uint32_t jingleMs = 0;
+bool trackDisplaced = false;
+
 // The card the phone is sending right now: its songs can be had at `base` + "001.mp3" until
 // they have landed on the SD card.
 struct Incoming {
   bool active = false;
   char uid[24] = "";
   String base;
+  std::vector<String> tracks;  // its songs in order, as full paths on the SD card
 } incoming;
 
 bool hotspotIsOpen();
+bool wifiBusy();  // Wi-Fi is on or coming on: the phone can't be asked over Bluetooth, and is fetching a card already
 
 struct PlayerGuard {
   PlayerGuard() { xSemaphoreTakeRecursive(playerLock, portMAX_DELAY); }
@@ -85,6 +104,8 @@ void listTracks(const String &folder, std::vector<String> &out) {
 bool openTrack(int i, uint32_t startSec) {
   const String &path = tracks[i];
   trackEnded = false;
+  jingleOn = false;
+  trackDisplaced = false;
   if (CARD.exists(path)) {
     trackFromPhone = false;
     return audio.connecttoFS(CARD, path.c_str(), startSec ? (int32_t)startSec : -1);
@@ -92,10 +113,33 @@ bool openTrack(int i, uint32_t startSec) {
   // (Only with the hotspot open: without Wi-Fi there is no network to ask, and asking crashes.)
   if (incoming.active && hotspotIsOpen() && cardOfPath(path) == incoming.uid) {
     String url = incoming.base + path.substring(path.lastIndexOf('/') + 1);
+    waitStreamMs = millis();
+    if (!audio.connecttohost(url.c_str())) return false;
     trackFromPhone = true;
-    return audio.connecttohost(url.c_str());
+    seekWhenReadySec = min(startSec, (uint32_t)65000);  // (the library counts a jump in 16 bits of seconds)
+    return true;
   }
   return false;
+}
+
+// tracks[i] is not on the SD card yet, but the phone is sending its card.
+bool onItsWay(int i) {
+  return incoming.active && cardOfPath(tracks[i]) == incoming.uid;
+}
+
+// Nothing can be played of tracks[i] right now: wait for it (see serviceWaitingTrack).
+void waitForTrack(int i, uint32_t atSec) {
+  audio.stopSong();
+  trackIndex = i;
+  trackLoaded = true;
+  trackWaiting = true;
+  trackFromPhone = false;
+  trackEnded = false;
+  resumeAtSec = atSec;
+  seekWhenReadySec = 0;
+  waitTriedMs = millis();
+  Serial.printf("play: waiting for %s to come from the phone%s\n", tracks[i].c_str(), atSec ? " (to carry on where it broke off)" : "");
+  linkSendState();
 }
 
 void playerStop() {
@@ -104,6 +148,9 @@ void playerStop() {
   trackLoaded = false;
   trackPaused = false;
   trackFromPhone = false;
+  trackWaiting = false;
+  trackDisplaced = false;
+  jingleOn = false;
   tracks.clear();
   playingCard[0] = 0;
   sleepAtMs = 0;
@@ -114,6 +161,9 @@ void playerStop() {
 bool startTrack(int i) {
   audio.stopSong();
   audio.loop();  // lets the library hand over anything it still had to say about the old song
+  trackWaiting = false;
+  trackFromPhone = false;
+  resumeAtSec = seekWhenReadySec = heardSec = heardOfSec = 0;
   for (; i < (int)tracks.size(); i++) {
     if (openTrack(i, 0)) {
       trackIndex = i;
@@ -121,6 +171,11 @@ bool startTrack(int i) {
       trackPaused = false;
       Serial.printf("play: %s (%d of %d)%s\n", tracks[i].c_str(), i + 1, (int)tracks.size(), trackFromPhone ? ", from the phone" : "");
       linkSendState();
+      return true;
+    }
+    if (onItsWay(i)) {  // the phone could not be reached this moment, or has only just begun
+      trackPaused = false;
+      waitForTrack(i, 0);
       return true;
     }
     Serial.printf("play: can't play %s, skipping it\n", tracks[i].c_str());
@@ -136,6 +191,12 @@ bool startTrack(int i) {
 void playerPause() {
   PlayerGuard g;
   if (!trackLoaded || trackPaused) return;
+  if (trackWaiting) {  // nothing is sounding: only remember not to start when the song comes
+    pausedAtSec = resumeAtSec;
+    trackPaused = true;
+    linkSendState();
+    return;
+  }
   pausedAtSec = audio.getAudioCurrentTime();
   if (audio.isRunning()) audio.pauseResume();
   trackPaused = true;
@@ -145,7 +206,16 @@ void playerPause() {
 void playerResume() {
   PlayerGuard g;
   if (!trackLoaded || !trackPaused) return;
-  if (trackFromPhone && CARD.exists(tracks[trackIndex])) {
+  if (trackWaiting) {
+    trackPaused = false;
+    waitTriedMs = waitStreamMs = millis() - 60000;  // try it at once
+  } else if (trackDisplaced) {
+    // One of the box's own sounds was played meanwhile: open the song again where it was.
+    audio.stopSong();
+    audio.loop();
+    if (openTrack(trackIndex, pausedAtSec)) trackPaused = false;
+    else startTrack(trackIndex + 1);
+  } else if (trackFromPhone && CARD.exists(tracks[trackIndex])) {
     // The song finished arriving while it was paused: carry on from the SD card's copy.
     audio.stopSong();
     audio.loop();
@@ -175,7 +245,103 @@ void playerSkip(int direction) {
 // Back or forward inside the song.
 void playerSeekBy(int seconds) {
   PlayerGuard g;
-  if (trackLoaded && !trackPaused) audio.setTimeOffset(seconds);
+  if (trackLoaded && !trackPaused && !trackWaiting) audio.setTimeOffset(seconds);
+}
+
+// ---------------------------------------------------------------- the box's own two sounds
+//
+// "Got it, fetching" (two rising notes) when the phone says it has the card and is about to send
+// it, and a sad "waa waa" when nobody has it. They are worked out once and kept as two small
+// files on the SD card, because files are what the sound library plays.
+const char *SOUND_YES = "/sounds/fetching1.wav";
+const char *SOUND_NO = "/sounds/unknown1.wav";
+char askedCard[24] = "";      // the card the phone has been asked about and has not answered for yet
+uint32_t askedMs = 0;
+
+struct SoundNote {
+  float from, to;  // pitch at its start and end, Hz (0 = silence)
+  uint16_t ms;
+  bool brassy;     // with overtones and a wobble, like a trombone; else a plain soft tone
+};
+
+bool soundMake(const char *path, const SoundNote *notes, int count) {
+  const int rate = 22050;
+  int total = 0;
+  for (int i = 0; i < count; i++) total += rate * notes[i].ms / 1000;
+  int16_t *pcm = (int16_t *)ps_malloc(total * 2);
+  if (!pcm) return false;
+  int at = 0;
+  float phase = 0;
+  for (int k = 0; k < count; k++) {
+    int n = rate * notes[k].ms / 1000;
+    for (int i = 0; i < n; i++, at++) {
+      if (notes[k].from <= 0) {
+        pcm[at] = 0;
+        continue;
+      }
+      float freq = notes[k].from + (notes[k].to - notes[k].from) * i / n;
+      if (notes[k].brassy) freq *= 1.0f + 0.012f * sinf(2 * PI * 5.5f * i / rate);
+      phase += 2 * PI * freq / rate;
+      if (phase > 2 * PI) phase -= 2 * PI;
+      float v = notes[k].brassy ? (sinf(phase) + 0.5f * sinf(2 * phase) + 0.33f * sinf(3 * phase) + 0.2f * sinf(4 * phase)) / 2.03f : sinf(phase);
+      float fade = min(1.0f, min(i / (rate * 0.015f), (n - i) / (rate * 0.05f)));
+      pcm[at] = (int16_t)(v * fade * 9000);
+    }
+  }
+  uint32_t bytes = total * 2, riff = 36 + bytes, fmtLen = 16, byteRate = rate * 2, sampleRate = rate;
+  uint16_t pcmFormat = 1, channels = 1, blockAlign = 2, bits = 16;
+  File f = CARD.open(path, FILE_WRITE);
+  bool ok = (bool)f;
+  if (ok) {
+    f.write((const uint8_t *)"RIFF", 4);
+    f.write((const uint8_t *)&riff, 4);
+    f.write((const uint8_t *)"WAVEfmt ", 8);
+    f.write((const uint8_t *)&fmtLen, 4);
+    f.write((const uint8_t *)&pcmFormat, 2);
+    f.write((const uint8_t *)&channels, 2);
+    f.write((const uint8_t *)&sampleRate, 4);
+    f.write((const uint8_t *)&byteRate, 4);
+    f.write((const uint8_t *)&blockAlign, 2);
+    f.write((const uint8_t *)&bits, 2);
+    f.write((const uint8_t *)"data", 4);
+    f.write((const uint8_t *)&bytes, 4);
+    ok = f.write((const uint8_t *)pcm, bytes) == bytes;
+    f.close();
+  }
+  free(pcm);
+  if (!ok) CARD.remove(path);
+  return ok;
+}
+
+// Call once the SD card is in: makes the two files if they are not there.
+void soundsEnsure() {
+  if (!sdOk) return;
+  if (!CARD.exists("/sounds")) CARD.mkdir("/sounds");
+  static const SoundNote yes[] = {{0, 0, 30, false}, {587, 587, 110, false}, {0, 0, 50, false}, {880, 880, 190, false}, {0, 0, 60, false}};
+  static const SoundNote no[] = {{0, 0, 30, false}, {311, 294, 380, true}, {0, 0, 70, false}, {262, 185, 720, true}, {0, 0, 60, false}};
+  if (!CARD.exists(SOUND_YES)) soundMake(SOUND_YES, yes, 5);
+  if (!CARD.exists(SOUND_NO)) soundMake(SOUND_NO, no, 5);
+}
+
+// Plays one of the two, unless a song is sounding. A song that lies paused keeps its place.
+void playJingle(const char *path) {
+  PlayerGuard g;
+  if (!sdOk || napping || (trackLoaded && !trackPaused && !trackWaiting)) return;
+  bool displaces = trackLoaded && trackPaused && !trackWaiting;
+  audio.stopSong();
+  if (!audio.connecttoFS(CARD, path)) return;
+  if (displaces) trackDisplaced = true;
+  jingleOn = true;
+  jingleMs = millis();
+  noteActivity();
+}
+
+// The phone has said whether it has the card it was asked about.
+void playerAnswered(const char *uid, bool has) {
+  PlayerGuard g;
+  if (strcmp(askedCard, uid) == 0) askedCard[0] = 0;
+  if (strcmp(cardOnReader, uid) != 0) return;  // taken away again meanwhile
+  playJingle(has ? SOUND_YES : SOUND_NO);
 }
 
 void startSleepTimerIfBedtime() {
@@ -191,6 +357,16 @@ void playerCardOn(const char *uid) {
       playerResume();
       Serial.println("play: carrying on");
     }
+    return;
+  }
+  if (incoming.active && strcmp(incoming.uid, uid) == 0) {
+    // The phone is in the middle of sending this very card (it was lifted and put back, or the
+    // reader lost sight of it for a moment): play it, each song from wherever it is by now.
+    tracks = incoming.tracks;
+    strlcpy(playingCard, uid, sizeof playingCard);
+    Serial.printf("card %s: %d song(s), still coming from the phone\n", uid, (int)tracks.size());
+    startSleepTimerIfBedtime();
+    startTrack(0);
     return;
   }
   String folder = String("/cards/") + uid;
@@ -211,11 +387,20 @@ void playerCardOn(const char *uid) {
     // whatever was paused stays loaded, for when its own card comes back
   }
   if (!complete) linkSendCard(uid, !found.empty());
+  if (found.empty()) {
+    if (linkReady()) {  // the phone's answer brings a sound (playerAnswered), and so does no answer (servicePlayer)
+      strlcpy(askedCard, uid, sizeof askedCard);
+      askedMs = millis();
+    } else if (!wifiBusy()) {  // (with Wi-Fi coming on, the phone is already fetching a card: no sad sound for a card that was only nudged)
+      playJingle(SOUND_NO);
+    }
+  }
 }
 
 // The card was taken away.
 void playerCardOff() {
   PlayerGuard g;
+  askedCard[0] = 0;
   if (trackLoaded && !trackPaused && playingCard[0]) {
     playerPause();
     Serial.println("play: paused (the same card carries on, another starts over)");
@@ -237,15 +422,18 @@ void playerIncoming(const char *uid, const String &base, const String &names) {
     start = comma + 1;
   }
   if (list.empty()) return;
+  if (strcmp(askedCard, uid) == 0) askedCard[0] = 0;
   incoming.active = true;
   strlcpy(incoming.uid, uid, sizeof incoming.uid);
   incoming.base = base;
+  incoming.tracks = list;
   if (trackLoaded && strcmp(playingCard, uid) == 0) {
     // Already playing what the SD card had of it: keep playing, with the other songs now in reach.
     String current = tracks[trackIndex];
     tracks = list;
     for (int i = 0; i < (int)tracks.size(); i++)
       if (tracks[i] == current) trackIndex = i;
+    if (trackWaiting) waitTriedMs = waitStreamMs = millis() - 60000;
     return;
   }
   if (strcmp(cardOnReader, uid) != 0) return;  // the card has been taken away again: it still gets copied
@@ -273,6 +461,8 @@ void playerIncomingDone(const char *uid) {
     }
   }
   incoming.active = false;
+  incoming.tracks.clear();
+  if (trackWaiting) waitTriedMs = millis() - 60000;  // it is on the SD card by now, or it never will be
 }
 
 // One file by itself (the "play" serial command).
@@ -296,7 +486,7 @@ void playerReleaseCard(const String &uid) {
 // Lets go of one file before it is replaced (a file that is open for playing can't be).
 void playerReleaseFile(const String &path) {
   PlayerGuard g;
-  if (trackLoaded && !trackFromPhone && tracks[trackIndex] == path) {
+  if (trackLoaded && !trackFromPhone && !trackWaiting && tracks[trackIndex] == path) {
     Serial.printf("play: stopped, %s is being replaced\n", path.c_str());
     playerStop();
   }
@@ -311,8 +501,9 @@ String playerStateJson() {
   s += cardOnReader;
   s += "\",\"i\":" + String(trackLoaded ? trackIndex : 0) + ",\"n\":" + String(trackLoaded ? (int)tracks.size() : 0);
   s += ",\"on\":" + String(trackLoaded ? 1 : 0) + ",\"paused\":" + String(trackPaused ? 1 : 0);
-  s += ",\"pos\":" + String(trackLoaded ? (trackPaused ? pausedAtSec : audio.getAudioCurrentTime()) : 0);
-  s += ",\"dur\":" + String(trackLoaded ? audio.getAudioFileDuration() : 0);
+  s += ",\"pos\":" + String(!trackLoaded ? 0 : trackWaiting ? resumeAtSec : trackPaused ? pausedAtSec : audio.getAudioCurrentTime());
+  s += ",\"dur\":" + String(trackLoaded && !trackWaiting ? audio.getAudioFileDuration() : 0);
+  s += ",\"wait\":" + String(trackLoaded && trackWaiting ? 1 : 0);
   s += ",\"vol\":" + String(settings.volume) + ",\"limit\":" + String(volumeLimit());
   s += ",\"bed\":" + String(bedtimeNow() ? 1 : 0);
   s += ",\"sleep\":" + String(sleepAtMs ? (int)((int32_t)(sleepAtMs - millis()) / 1000) : 0);
@@ -325,6 +516,39 @@ String playerStateJson() {
 // own memory is tight: Bluetooth alone takes 82 KB of it.)
 char wantedCard[24] = "";
 void serviceKnobs();
+
+// The song the box is waiting for: is it there now? Called by the player task all the time.
+void serviceWaitingTrack() {
+  if (millis() - waitTriedMs < 400) return;
+  waitTriedMs = millis();
+  int i = trackIndex;
+  bool landed = CARD.exists(tracks[i]);
+  if (!landed) {
+    if (!onItsWay(i)) {
+      Serial.printf("play: %s never came\n", tracks[i].c_str());
+      startTrack(i + 1);
+      return;
+    }
+    if (!hotspotIsOpen() || millis() - waitStreamMs < 2500) return;  // the phone is asked every few seconds
+  }
+  uint32_t at = resumeAtSec;
+  if (!openTrack(i, at)) return;
+  trackWaiting = false;
+  heardSec = at;
+  heardOfSec = 0;
+  Serial.printf("play: %s (%d of %d)%s", tracks[i].c_str(), i + 1, (int)tracks.size(), trackFromPhone ? ", from the phone" : "");
+  if (at) Serial.printf(", carrying on at %u s", (unsigned)at);
+  Serial.println();
+  linkSendState();
+}
+
+// The song that is playing stopped before its end. One that comes from the phone (or has just
+// landed from it) is picked up again where it was; anything else is given up on.
+void trackBrokeOff(const char *how) {
+  Serial.printf("play: %s %s\n", tracks[trackIndex].c_str(), how);
+  if (trackFromPhone && (onItsWay(trackIndex) || CARD.exists(tracks[trackIndex]))) waitForTrack(trackIndex, heardSec);
+  else startTrack(trackIndex + 1);
+}
 
 void applyCardChange() {
   char now[24];
@@ -354,22 +578,41 @@ void playerTask(void *) {
         serviceKnobs();
       }
       audio.loop();
+      if (jingleOn) {
+        noteActivity();
+        if (!audio.isRunning() || millis() - jingleMs > 5000) jingleOn = false;
+      }
       if (trackLoaded && !trackPaused) {
         noteActivity();
-        if (trackEnded) {
+        if (trackWaiting) {
           silentSince = 0;
-          startTrack(trackIndex + 1);
+          serviceWaitingTrack();
+        } else if (trackEnded) {
+          silentSince = 0;
+          // (A song from the phone whose connection broke can look like one that ended.)
+          if (trackFromPhone && heardOfSec > 30 && heardSec + 15 < heardOfSec) trackBrokeOff("broke off before its end");
+          else startTrack(trackIndex + 1);
         } else if (!audio.isRunning()) {
           // Stopped with no "end of song" (a file the decoder gave up on, a stream that broke):
           // move on after a moment.
           if (!silentSince) silentSince = millis();
-          else if (millis() - silentSince > 3000) {
+          else if (millis() - silentSince > (trackFromPhone ? 1000u : 3000u)) {
             silentSince = 0;
-            Serial.printf("play: %s stopped by itself\n", tracks[trackIndex].c_str());
-            startTrack(trackIndex + 1);
+            trackBrokeOff("stopped by itself");
           }
         } else {
           silentSince = 0;
+          uint32_t at = audio.getAudioCurrentTime(), of = audio.getAudioFileDuration();
+          if (seekWhenReadySec) {
+            // A song from the phone that is picked up part-way: jump there once it has begun.
+            if (of && at >= 1) {
+              audio.setAudioPlayTime((uint16_t)seekWhenReadySec);
+              seekWhenReadySec = 0;
+            }
+          } else {
+            heardSec = at;
+            heardOfSec = of;
+          }
         }
       } else {
         silentSince = 0;
@@ -397,7 +640,7 @@ void servicePlayer() {
   }
   static uint32_t quietSinceMs = 0;
   if (!napping) {
-    if ((trackLoaded && !trackPaused) || outputsHeld) {
+    if ((trackLoaded && !trackPaused) || outputsHeld || jingleOn) {
       quietSinceMs = 0;
       soundOutputs(true);
     } else if (!quietSinceMs) {
@@ -415,6 +658,13 @@ void servicePlayer() {
     playerPause();
   }
   if (settings.volume > volumeLimit()) setVolume(volumeLimit());
+  // The phone was asked for a card and has said nothing (out of reach after all, or busy).
+  if (askedCard[0] && millis() - askedMs > 7000 && !wifiBusy()) {
+    PlayerGuard g;
+    bool still = strcmp(askedCard, cardOnReader) == 0 && !incoming.active;
+    askedCard[0] = 0;
+    if (still) playJingle(SOUND_NO);
+  }
 }
 
 void startPlayer() {

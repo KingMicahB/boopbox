@@ -31,6 +31,7 @@ import com.cardplayer.MainViewModel
 import com.cardplayer.R
 import com.cardplayer.device.BoxHeadphones
 import com.cardplayer.device.BoxLink
+import com.cardplayer.device.BoxScan
 import com.cardplayer.device.BoxState
 import kotlin.math.roundToInt
 
@@ -54,6 +55,8 @@ internal fun BoxPanel(viewModel: MainViewModel) {
         if (allowed) box.retry()
     }
     var renaming by remember { mutableStateOf(false) }
+    val networks by box.networks.collectAsStateWithLifecycle()
+    val scan by box.scan.collectAsStateWithLifecycle()
     // Pairing mode switches the app's own card reading off: never leave it on by walking away from this page.
     DisposableEffect(Unit) { onDispose { box.pairing.value = false } }
 
@@ -125,6 +128,45 @@ internal fun BoxPanel(viewModel: MainViewModel) {
             )
         }
 
+        // The Wi-Fi networks the box may join to fetch cards. The box keeps them, so it has to be there to change them.
+        SettingsGroup(stringResource(R.string.box_wifi_title)) {
+            Text(
+                stringResource(R.string.box_wifi_blurb),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+            for (ssid in networks) {
+                SettingRow(
+                    title = ssid,
+                    control = { TextButton(onClick = { box.forgetNetwork(ssid) }, enabled = connected) { Text(stringResource(R.string.box_wifi_forget)) } }
+                )
+            }
+            SettingRow(
+                title = stringResource(R.string.box_wifi_add),
+                note = if (connected) null else stringResource(R.string.box_wifi_away),
+                enabled = connected,
+                onClick = { box.scanNetworks() }
+            )
+        }
+        // Adding a network: first the box looks around (it knows which networks it can use), then the grown-up picks.
+        when (val looking = scan) {
+            null -> {}
+            is BoxScan.Looking -> BoxWifiScanning(onCancel = { box.endScan() })
+            else -> {
+                val seen = (looking as? BoxScan.Found)?.seen.orEmpty()
+                BoxWifiDialog(
+                    seen = seen,
+                    intro = stringResource(if (seen.isEmpty()) R.string.box_wifi_add_intro else R.string.box_wifi_pick_intro),
+                    onSave = { ssid, password ->
+                        box.addNetwork(ssid, password)
+                        box.endScan()
+                    },
+                    onDismiss = { box.endScan() }
+                )
+            }
+        }
+
         val now = state
         if ((connected || sending != null) && now != null) {
             SettingsGroup(stringResource(R.string.box_now_title)) {
@@ -180,6 +222,8 @@ internal fun BoxPanel(viewModel: MainViewModel) {
         }
 
         if (connected) HeadphonesGroup(box.headphones)
+
+        BoxDevLog()
 
         SettingsGroup {
             SettingRow(title = stringResource(R.string.box_pair_again), info = stringResource(R.string.box_pair_again_note), onClick = { box.pairing.value = true })

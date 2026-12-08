@@ -102,7 +102,7 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
                 try {
                     step()
                 } catch (e: Exception) {
-                    Log.w(TAG, "step failed", e)
+                    BoxLog.trouble(TAG, "step failed", e)
                 }
             }
         }
@@ -142,7 +142,7 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
     private fun connect(device: BluetoothDevice, direct: Boolean) {
         directTry = direct
         gatt = device.connectGatt(context, !direct, callback, BluetoothDevice.TRANSPORT_LE)
-        Log.i(TAG, if (direct) "connecting to ${box?.name}" else "waiting for ${box?.name}")
+        BoxLog.note(TAG, if (direct) "connecting to ${box?.name}" else "waiting for ${box?.name}")
     }
 
     fun close() {
@@ -167,12 +167,12 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
-                Log.i(TAG, "connected")
+                BoxLog.note(TAG, "connected")
                 _connected.value = true
                 talking = false
                 g.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                Log.i(TAG, "disconnected (status $status)")
+                BoxLog.note(TAG, "disconnected (status $status)")
                 _connected.value = false
                 _signedIn.value = false
                 failWaiting()
@@ -253,6 +253,7 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
     }
 
     private suspend fun onLine(line: String) {
+        BoxLog.fromBox("BT", line)
         val obj = try {
             json.parseToJsonElement(line).jsonObject
         } catch (_: Exception) {
@@ -275,7 +276,7 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
                 // The box proves it knows the secret too, so a stranger's box can't pass for ours.
                 val genuine = obj["ok"]?.jsonPrimitive?.intOrNull == 1 &&
                     obj.str("mac").equals(PairedBox.toHex(paired.mac(myNonce + boxNonce)), ignoreCase = true)
-                Log.i(TAG, if (genuine) "signed in" else "the box did not accept this phone")
+                BoxLog.note(TAG, if (genuine) "signed in" else "the box did not accept this phone")
                 _signedIn.value = genuine
                 if (genuine) onEvent(obj)
             }
@@ -304,6 +305,7 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
     suspend fun send(command: JsonObject): Boolean = _signedIn.value && sendLine(command.toString())
 
     private suspend fun sendLine(line: String): Boolean = sendLock.withLock {
+        BoxLog.toBox("BT", line)
         val g = gatt ?: return false
         val rx = g.getService(SERVICE)?.getCharacteristic(RX) ?: return false
         val bytes = (line + "\n").toByteArray(Charsets.UTF_8)

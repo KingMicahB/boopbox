@@ -83,11 +83,20 @@ bool uploadWriterBegin() {
   return true;
 }
 
+// On the home network other devices can reach the box too: only the phone that asked for this
+// visit is listened to (its address, and the key it made up, in the header X-Box-Key). On the
+// hotspot whoever got in knew its password, which is the sign-in there.
+bool callerAllowed() {
+  if (!wifiHome) return true;
+  return server.client().remoteIP() == phoneAt.ip && phoneAt.key[0] && server.header("X-Box-Key") == phoneAt.key;
+}
+
 void sendError(int code, const char *why) {
   server.send(code, "application/json", String("{\"error\":\"") + why + "\"}");
 }
 
 void handleInfo() {
+  if (!callerAllowed()) return sendError(403, "not for you");
   noteActivity();
   server.send(200, "application/json",
               String("{\"name\":\"BoopBox-") + boxId + "\",\"ip\":\"" + WiFi.softAPIP().toString() + "\",\"mode\":\"hotspot\",\"sd\":" +
@@ -96,6 +105,7 @@ void handleInfo() {
 }
 
 void handleList() {
+  if (!callerAllowed()) return sendError(403, "not for you");
   noteActivity();
   String path = server.hasArg("path") ? server.arg("path") : "/cards";
   if (!sdOk) return sendError(503, "no SD card");
@@ -114,6 +124,7 @@ void handleList() {
 }
 
 void handleDelete() {
+  if (!callerAllowed()) return sendError(403, "not for you");
   noteActivity();
   String path = server.arg("path");
   if (!sdOk) return sendError(503, "no SD card");
@@ -134,7 +145,7 @@ void handleUploadData() {
   if (raw.status == RAW_START) {
     uploadPath = WebServer::urlDecode(server.uri().substring(6));  // what follows "/files"
     uploadBytes = 0;
-    uploadFailed = !sdOk || !allowedPath(uploadPath) || uploadPath.endsWith("/");
+    uploadFailed = !callerAllowed() || !sdOk || !allowedPath(uploadPath) || uploadPath.endsWith("/");
     if (!uploadFailed) {
       playerReleaseFile(uploadPath);
       makeParents(uploadPath);
@@ -173,14 +184,20 @@ void handleUploadDone() {
 }
 
 void handleCommand() {
+  if (!callerAllowed()) return sendError(403, "not for you");
+  hotspotUsedMs = millis();
   server.send(200, "application/json", linkHandleHttp(server.arg("plain")));
 }
 
 void handleState() {
+  if (!callerAllowed()) return sendError(403, "not for you");
+  hotspotUsedMs = millis();
   server.send(200, "application/json", playerStateJson());
 }
 
 void startServer() {
+  static const char *wanted[] = {"X-Box-Key"};
+  server.collectHeaders(wanted, 1);
   server.on("/cmd", HTTP_POST, handleCommand);
   server.on("/state", HTTP_GET, handleState);
   server.on("/info", HTTP_GET, handleInfo);

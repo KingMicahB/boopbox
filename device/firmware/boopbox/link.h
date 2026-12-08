@@ -19,7 +19,19 @@
 //   {"c":"state"}                                       -> {"e":"state",...}
 //   {"c":"play"} {"c":"pause"} {"c":"next"} {"c":"prev"} {"c":"stop"}
 //   {"c":"vol","v":12}   {"c":"seek","by":-10}   {"c":"sleep","min":20}   (0 = no sleep timer)
-//   {"c":"wifi","on":1}                                 -> {"e":"wifi","on":1,"ssid":..,"ip":..}
+//   {"c":"wifi","on":1}                                 -> {"e":"wifi","on":1,"home":0,"ssid":..,"ip":..}: the hotspot
+//   {"c":"wifi","on":1,"home":1,"phone":"192.168.1.23","port":8123,"key":"<32 hex>"}
+//                                                       -> {"e":"wifi","on":1,"home":1,..}: the box joins a network it
+//                                                       knows and calls the phone there (GET /<key>/here); with no
+//                                                       network known the answer says "home":0 and it is the hotspot.
+//                                                       If the home network does not work the box comes back to
+//                                                       Bluetooth and says {"e":"wififail","why":"none"|"weak"|"password"|"join"|
+//                                                       "phone","seen":["names it can hear"]} at the next sign-in.
+//   {"c":"netadd","ssid":"Home","nonce":"<16 bytes hex>","pass":"<scrambled, hex>"}   a network the box may join
+//   {"c":"scan"}                                        -> ok; the box goes off Bluetooth for a few seconds to look,
+//                                                       and says {"e":"nets","seen":["names it can hear"]} at the next sign-in
+//   {"c":"netdel","ssid":"Home"}                      (the names it knows are in {"e":"settings"}: "nets")
+//   {"c":"coming","uid":"04A1B2C3"}                     the phone has that card and is about to send it
 //   {"c":"incoming","uid":"04A1B2C3","base":"http://192.168.4.2:8123/04A1B2C3/","names":"001.mp3,002.mp3"}
 //                                                       the phone is sending this card; until a song
 //                                                       has landed it can be played from base + name
@@ -30,6 +42,7 @@
 //                                                       (have 1: only part of it)
 //   {"e":"state","uid":..,"card":..,"i":0,"n":11,"on":1,"paused":0,"pos":12,"dur":138,"vol":18,
 //    "limit":33,"bed":0,"sleep":0,"fromPhone":0}        whenever something changes, and every 5 s while playing
+//                                                       ("wait":1 = the song is still on its way from the phone)
 //   {"e":"ok","id":7}   {"e":"err","id":7,"why":"..."}
 #pragma once
 
@@ -123,7 +136,16 @@ void linkReply(const String &m, bool ok, const char *why) {
   linkSend(out + "}");
 }
 
+String settingsJsonRest();
+
+// {"e":"settings","nets":[the Wi-Fi networks the box knows, by name],...}
 String settingsJson() {
+  String known = "[";
+  for (int i = 0; i < netCount; i++) known += String(i ? "," : "") + "\"" + jsonEscape(nets[i].ssid) + "\"";
+  return String("{\"e\":\"settings\",\"nets\":") + known + "]," + settingsJsonRest().substring(1);
+}
+
+String settingsJsonRest() {
   return String("{\"e\":\"settings\",\"maxVol\":") + settings.maxVolume + ",\"bedOn\":" + (settings.bedOn ? 1 : 0) +
          ",\"bedStart\":" + settings.bedStart + ",\"bedEnd\":" + settings.bedEnd + ",\"bedVol\":" + settings.bedVolume +
          ",\"bedSleep\":" + settings.bedSleepMin + ",\"napAfter\":" + settings.napAfterMin + ",\"deepAfter\":" +
@@ -172,6 +194,10 @@ void linkHandle(const String &m) {
     Serial.println("link: phone connected");
     linkSend(String("{\"e\":\"auth\",\"ok\":1,\"mac\":\"") + toHex(mine, sizeof mine) + "\"}");
     linkSendState();
+    if (wifiReport.length()) {  // the home network was tried and did not work: the phone hears why
+      linkSend(wifiReport);
+      wifiReport = "";
+    }
     // A card may have been put on before the phone was there (it is what woke the box, say): ask now.
     if (cardOnReader[0] && sdOk && !CARD.exists(String("/cards/") + cardOnReader + "/card.json")) {
       linkSendCard(cardOnReader, CARD.exists(String("/cards/") + cardOnReader));
@@ -232,9 +258,26 @@ void linkHandle(const String &m) {
   } else if (c == "wifi") {
     // The radio changes over a moment later, once this answer has gone out.
     bool on = jsonNum(m, "on", 1) != 0;
-    if (on && !hotspot) hotspotWantedMs = (millis() + 400) | 1;
-    if (!on && hotspot) hotspotCloseMs = (millis() + 400) | 1;
-    String out = String("{\"e\":\"wifi\",\"on\":") + (on ? 1 : 0) + ",\"ssid\":\"" + apName + "\",\"ip\":\"192.168.4.1\"";
+    // "home":1 with where the phone is: join a network the box knows and call the phone there.
+    // Without one the box knows (or with nothing said about the phone) it is the hotspot.
+    bool home = false;
+    if (on && !hotspot && homeStep == HOME_NO) {
+      String key = jsonStr(m, "key");
+      long port = jsonNum(m, "port", 0);
+      home = jsonNum(m, "home", 0) != 0 && netCount > 0 && port > 0 && port < 65536 && key.length() >= 16 && key.length() < sizeof phoneAt.key &&
+             phoneAt.ip.fromString(jsonStr(m, "phone"));
+      if (home) {
+        phoneAt.port = (uint16_t)port;
+        strlcpy(phoneAt.key, key.c_str(), sizeof phoneAt.key);
+        wifiReport = "";
+        homeWantedMs = (millis() + 400) | 1;
+      } else {
+        hotspotWantedMs = (millis() + 400) | 1;
+      }
+    }
+    if (!on && (hotspot || homeStep != HOME_NO)) hotspotCloseMs = (millis() + 400) | 1;
+    String out = String("{\"e\":\"wifi\",\"on\":") + (on ? 1 : 0) + ",\"home\":" + (home ? 1 : 0) + ",\"nets\":" + netCount + ",\"ssid\":\"" + apName +
+                 "\",\"ip\":\"192.168.4.1\"";
     if (jsonHas(m, "id")) out += ",\"id\":" + String(jsonNum(m, "id", 0));
     linkSend(out + "}");
   } else if (c == "incoming") {
@@ -246,6 +289,41 @@ void linkHandle(const String &m) {
     linkReply(m, true, "");
   } else if (c == "nocard") {
     Serial.printf("card %s: the phone has nothing for it\n", jsonStr(m, "uid").c_str());
+    playerAnswered(jsonStr(m, "uid").c_str(), false);
+  } else if (c == "coming") {
+    playerAnswered(jsonStr(m, "uid").c_str(), true);
+    linkReply(m, true, "");
+  } else if (c == "netadd") {
+    // The password comes scrambled with the box's secret (the Bluetooth link itself is not
+    // secret): each 32 bytes of it are mixed with HMAC(secret, "boopbox-wifi" + nonce + block number).
+    String ssid = jsonStr(m, "ssid"), hex = jsonStr(m, "pass");
+    uint8_t nonce[16], mixed[64], stream[32], seed[12 + 16 + 1];
+    size_t n = hex.length() / 2;
+    bool ok = ssid.length() > 0 && ssid.length() <= 32 && n <= sizeof mixed && fromHex(jsonStr(m, "nonce"), nonce, sizeof nonce) && fromHex(hex, mixed, n);
+    char pass[65] = "";
+    if (ok) {
+      memcpy(seed, "boopbox-wifi", 12);
+      memcpy(seed + 12, nonce, 16);
+      for (size_t i = 0; i < n; i++) {
+        if (i % 32 == 0) {
+          seed[28] = (uint8_t)(i / 32);
+          secretMac(seed, sizeof seed, stream);
+        }
+        pass[i] = (char)(mixed[i] ^ stream[i % 32]);
+      }
+      pass[n] = 0;
+      ok = netAdd(ssid.c_str(), pass);
+    }
+    if (ok) Serial.printf("wifi: the phone gave the network \"%s\" (%d known now)\n", ssid.c_str(), netCount);
+    linkReply(m, ok, "not a network name and password");
+  } else if (c == "scan") {
+    // Which networks can the box hear? The answer comes after the look, at the next sign-in.
+    bool can = !hotspot && homeStep == HOME_NO && !hotspotWantedMs && !homeWantedMs;
+    if (can) lookWantedMs = (millis() + 400) | 1;
+    linkReply(m, can, "busy fetching a card");
+  } else if (c == "netdel") {
+    netForget(jsonStr(m, "ssid").c_str());
+    linkReply(m, true, "");
 #if BOOPBOX_HEADPHONES
   } else if (c == "hp") {  // Bluetooth headphones: headphones.h
     headphonesCommand(m);
@@ -263,7 +341,7 @@ String linkHandleHttp(const String &m) {
   linkHttpAnswer = &answer;
   linkAuthed = true;
   linkHandle(m);
-  if (jsonStr(m, "c") != "state") answer += playerStateJson() + "\n";
+  answer += playerStateJson() + "\n";  // (also for "state": over Bluetooth that one is answered later, from the loop)
   linkAuthed = wasAuthed;
   linkHttpAnswer = nullptr;
   linkStateWanted = false;

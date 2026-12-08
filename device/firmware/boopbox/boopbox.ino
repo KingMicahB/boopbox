@@ -119,7 +119,9 @@ extern bool outputsOn;            // codec.h
 
 // Asked by the system each time a processor core has nothing to do: true = doze until the next
 // interruption, false = ask again at once (stay awake).
+volatile bool wifiAwake = false;  // Wi-Fi is on or coming on (hotspot.h): a dozing processor answers a network too late
 bool mayDoze() {
+  if (wifiAwake && steadyMode != 0) return false;
   return steadyMode == 0 || (steadyMode < 0 && !outputsOn);
 }
 
@@ -166,6 +168,9 @@ void command(String line) {
     {
       PlayerGuard g;
       if (!trackLoaded) Serial.println("play: nothing");
+      else if (trackWaiting)
+        Serial.printf("play: waiting for %s (%d of %d) to come from the phone%s, card %s\n", tracks[trackIndex].c_str(), trackIndex + 1,
+                      (int)tracks.size(), trackPaused ? " (paused)" : "", playingCard[0] ? playingCard : "none");
       else
         Serial.printf("play: %s %s (%d of %d)%s, %u s in, card %s\n", trackPaused ? "paused" : "playing", tracks[trackIndex].c_str(),
                       trackIndex + 1, (int)tracks.size(), trackFromPhone ? " from the phone" : "", (unsigned)audio.getAudioCurrentTime(),
@@ -179,7 +184,11 @@ void command(String line) {
     else Serial.println("clock: not known yet (the phone sets it)");
     Serial.printf("phone: Bluetooth %s, %s, %s\n", linkUp ? "on" : "off", linkReady() ? "a phone is signed in" : linkConnected ? "connected, not signed in" : "nothing connected",
                   settings.paired ? "paired" : "never paired");
-    if (hotspot) Serial.printf("hotspot: \"%s\" open (Bluetooth is off meanwhile), %d phone(s) on it\n", apName.c_str(), WiFi.softAPgetStationNum());
+    Serial.printf("wifi: %d network(s) known", netCount);
+    for (int i = 0; i < netCount; i++) Serial.printf("%s \"%s\"", i ? "," : ":", nets[i].ssid);
+    Serial.println();
+    if (wifiHome) Serial.printf("wifi: on the home network \"%s\" as %s (Bluetooth is off meanwhile)\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
+    else if (hotspot) Serial.printf("hotspot:\"%s\" open (Bluetooth is off meanwhile), %d phone(s) on it\n", apName.c_str(), WiFi.softAPgetStationNum());
     else Serial.println("hotspot: closed");
     Serial.printf("power: %s, idle %u s, naps after %u min, off after %u min; slept %u times between looks (%u refused)\n",
                   napping ? "napping" : "awake", (unsigned)((millis() - lastActiveMs) / 1000), settings.napAfterMin,
@@ -243,6 +252,11 @@ void command(String line) {
   } else if (line == "hotspot on") {
     hotspotOpen();
     Serial.printf("hotspot: password %s\n", hotspotPassword().c_str());
+  } else if (line == "home") {  // try the home network with no phone: it should get as far as "calling the phone"
+    phoneAt.ip = IPAddress(192, 0, 2, 1);
+    phoneAt.port = 9;
+    strlcpy(phoneAt.key, "serial-test", sizeof phoneAt.key);
+    homeBegin();
   } else if (line == "hotspot off") {
     hotspotClose();
   } else if (line == "secret") {
@@ -357,6 +371,7 @@ void setup() {
   Serial.printf("sd: %s\n", !sdOk ? "NOT FOUND" : cardFast ? "mounted" : "mounted the slow way (SPI): unplug the box and plug it back in for fast uploads");
   if (sdOk && !CARD.exists("/cards")) CARD.mkdir("/cards");
   measureFreeSpace();
+  soundsEnsure();
   startPlayer();
   printHeap("with the player");
   startKnobs();

@@ -4,10 +4,12 @@ import android.content.Context
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
+import com.cardplayer.BoopBoxApp
 import com.cardplayer.R
 import com.cardplayer.data.Card
 import com.cardplayer.data.SourceType
 import com.cardplayer.util.MediaScan
+import com.cardplayer.yoto.yotoPrettyTitle
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -29,7 +31,21 @@ import java.io.InputStream
  */
 object BoxSend {
     /** One sound file to put on the box. */
-    class Track(val title: String, val extension: String, val length: Long, val open: () -> InputStream)
+    class Track(
+        val title: String,
+        val extension: String,
+        /** About how big it is, for the progress bar, when finding out exactly is work (a chapter that is yet to be cut). */
+        val estimate: Long,
+        measure: () -> Long,
+        val open: () -> InputStream,
+        /** Called when the file has been sent: whatever was made for it on the phone can go. */
+        val release: () -> Unit = {}
+    ) {
+        constructor(title: String, extension: String, length: Long, open: () -> InputStream) : this(title, extension, length, { length }, open)
+
+        /** Its exact size in bytes (worked out when first asked). */
+        val length: Long by lazy(measure)
+    }
 
     /** The types the box's decoder plays, and the ones that are one of those under another name. */
     private val playable = setOf("mp3", "m4a", "aac", "wav", "flac", "ogg", "oga", "opus")
@@ -50,7 +66,7 @@ object BoxSend {
         val folder = "/cards/$uid"
         val there = box.list(folder).filter { !it.dir }.associateBy { it.name }
         val names = fileNames(tracks)
-        val total = tracks.sumOf { it.length }.coerceAtLeast(1)
+        val total = tracks.sumOf { it.estimate }.coerceAtLeast(1)
         var sent = 0L
         var reported = 0L
         onProgress(0f)
@@ -63,12 +79,13 @@ object BoxSend {
                         sent += n
                         if (sent - reported >= 128 * 1024) {
                             reported = sent
-                            onProgress(sent.toFloat() / total)
+                            onProgress((sent.toFloat() / total).coerceAtMost(1f))
                         }
                     }
                 }
             }
-            onProgress(sent.toFloat() / total)
+            track.release()
+            onProgress((sent.toFloat() / total).coerceAtMost(1f))
         }
         // Songs the card no longer has (and an upload that was cut off).
         there.keys.filter { it !in names && it != CARD_FILE }.forEach { box.delete("$folder/$it") }
@@ -95,10 +112,21 @@ object BoxSend {
 
     // ---------------------------------------------------------------- what the card plays
 
-    /** The sound files [card] plays that are stored on this phone, in order. Empty = nothing the box could play. */
+    /**
+     * The sound files [card] plays that are stored on this phone, in order. Empty = nothing the box could play.
+     *
+     * Podcast and Yoto cards go by the copies the phone has downloaded (the newest episode; a Yoto card's tracks):
+     * [prepare] fetches what is missing first. The box gets files, as for any other card, so it plays them later
+     * with no phone and no internet.
+     */
     fun tracksOf(context: Context, card: Card): List<Track> {
+        if (card.sourceType == SourceType.PODCAST || card.sourceType == SourceType.YOTO) return downloadedTracks(context, card)
         val sources: List<Pair<String, String>> = when (card.sourceType) { // uri to title
-            SourceType.LOCAL_FILE -> listOf(card.uri to card.displayName(context))
+            SourceType.LOCAL_FILE -> {
+                // A long audiobook goes chapter by chapter (see BoxSplit).
+                chaptersOf(context, card)?.let { return it }
+                listOf(card.uri to card.displayName(context))
+            }
             SourceType.LOCAL_FOLDER -> MediaScan.folderTracks(context, card.uri).map { it.uri to it.title }
             SourceType.PLAYLIST -> card.playlist.map { it.uri to it.title }
             else -> emptyList()
@@ -124,6 +152,91 @@ object BoxSend {
                 // Deleted, moved, or the phone took back this app's leave to read it.
                 throw IllegalStateException(context.getString(R.string.msg_boop_cant_read, title))
             }
+        }
+    }
+
+    /** [card]'s one long file as a track per chapter, or null when it is to be sent whole. */
+    private fun chaptersOf(context: Context, card: Card): List<Track>? {
+        if (!card.uri.startsWith("content://") && !card.uri.startsWith("file://")) return null
+        return try {
+            val uri = Uri.parse(card.uri)
+            val length = lengthOf(context, uri)
+            val fileName = (if (uri.scheme == "content") DocumentFile.fromSingleUri(context, uri)?.name else uri.lastPathSegment).orEmpty()
+            val extension = extensionFor(fileName, if (uri.scheme == "content") context.contentResolver.getType(uri) else null)
+            if (extension != "m4a" || length < BoxSplit.WORTH_SPLITTING_BYTES) return null
+            BoxSplit.pieces(
+                context, uri, card.displayName(context), length, card.chapters.map { it.startMs to it.title },
+                File(File(context.cacheDir, COPIES), "pieces-" + card.uid)
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Can this kind of card go on the box at all? (Links into other apps and plain web streams can't.) */
+    fun canSend(card: Card): Boolean = when (card.sourceType) {
+        SourceType.LOCAL_FILE, SourceType.LOCAL_FOLDER, SourceType.PLAYLIST, SourceType.PODCAST, SourceType.YOTO -> true
+        else -> false
+    }
+
+    /**
+     * Downloads to the phone what a podcast or Yoto card needs before it can be sent (needs the internet; a long
+     * episode takes a while). Nothing to do for cards whose files are on the phone anyway. Failing is not an
+     * error here: [tracksOf] then finds less, or nothing.
+     */
+    suspend fun prepare(context: Context, card: Card) {
+        val player = BoopBoxApp.get(context).player
+        try {
+            when (card.sourceType) {
+                SourceType.PODCAST -> player.podcastCache.refresh(card, download = true)
+                    ?: player.podcastCache.loadFeed(card.uri)?.let { player.podcastCache.ensureCurrent(card, it, download = true) }
+                SourceType.YOTO -> (player.yoto.card(card.uri) ?: player.yoto.cachedCard(card.uri))?.let { player.downloadYoto(card, it) }
+                else -> {}
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun downloadedTracks(context: Context, card: Card): List<Track> {
+        val player = BoopBoxApp.get(context).player
+        val found = mutableListOf<Pair<String, File>>()
+        if (card.sourceType == SourceType.PODCAST) {
+            val feed = player.podcastCache.loadFeed(card.uri) ?: return emptyList()
+            val episode = player.podcastCache.targetEpisode(card, feed) ?: return emptyList()
+            player.podcastCache.cachedFile(card.uri, episode.url)?.let { found += episode.title to it }
+        } else {
+            val detail = player.yoto.cachedCard(card.uri) ?: return emptyList()
+            val chapters = if (detail.category == "podcast") detail.chapters.take(1) else detail.chapters
+            for (ch in chapters) {
+                ch.tracks.forEachIndexed { i, t ->
+                    val file = player.podcastCache.cachedFileKeyed("yoto:" + card.uri, ch.key + "/" + t.key) ?: return@forEachIndexed
+                    val title = yotoPrettyTitle(ch.title) + if (ch.tracks.size > 1) " · " + (t.title ?: (i + 1).toString()) else ""
+                    found += title to file
+                }
+            }
+        }
+        // (Downloads are kept without a type in their name: the first bytes say what they are.)
+        return found.mapNotNull { (title, file) -> sniffExtension(file)?.let { ext -> Track(title, ext, file.length()) { file.inputStream() } } }
+    }
+
+    /** What kind of sound file this is, by how it begins; null when the box can't play it. */
+    fun sniffExtension(file: File): String? {
+        val head = ByteArray(12)
+        val n = try {
+            file.inputStream().use { it.read(head) }
+        } catch (_: Exception) {
+            return null
+        }
+        if (n < 12) return null
+        fun at(i: Int, text: String) = text.indices.all { head[i + it] == text[it].code.toByte() }
+        return when {
+            at(4, "ftyp") -> "m4a"
+            at(0, "ID3") || (head[0] == 0xFF.toByte() && (head[1].toInt() and 0xE0) == 0xE0 && (head[1].toInt() and 0x06) != 0) -> "mp3"
+            at(0, "OggS") -> "ogg"
+            at(0, "fLaC") -> "flac"
+            at(0, "RIFF") && at(8, "WAVE") -> "wav"
+            head[0] == 0xFF.toByte() && (head[1].toInt() and 0xF6) == 0xF0 -> "aac"
+            else -> null
         }
     }
 
