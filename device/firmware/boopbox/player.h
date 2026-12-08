@@ -449,7 +449,16 @@ void playerCardOn(const char *uid) {
     int song = 0;
     uint32_t sec = 0;
     liftRuleFor(uid);
-    if (lift.again == AGAIN_CONTINUE && placeRead(uid, song, sec) && song < (int)tracks.size()) {
+    // The card's own sleep timer, unless bedtime's is the sooner one.
+    if (lift.sleepMin) {
+      uint32_t at = (millis() + lift.sleepMin * 60000UL) | 1;
+      if (!sleepAtMs || (int32_t)(at - sleepAtMs) < 0) sleepAtMs = at;
+    }
+    if (lift.shuffle && tracks.size() > 1) {
+      for (size_t i = tracks.size() - 1; i > 0; i--) std::swap(tracks[i], tracks[esp_random() % (i + 1)]);
+      Serial.printf("card %s: its songs in a new order\n", uid);
+    }
+    if (!lift.shuffle && lift.again == AGAIN_CONTINUE && placeRead(uid, song, sec) && song < (int)tracks.size()) {
       Serial.printf("card %s: carrying on at song %d, %u s in\n", uid, song + 1, (unsigned)sec);
     } else {
       song = 0;

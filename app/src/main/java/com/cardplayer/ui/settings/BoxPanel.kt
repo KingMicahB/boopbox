@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cardplayer.MainViewModel
 import com.cardplayer.R
 import com.cardplayer.device.BoxHeadphones
+import com.cardplayer.device.BoxCard
 import com.cardplayer.device.BoxLink
 import com.cardplayer.device.BoxScan
 import com.cardplayer.device.BoxState
@@ -173,6 +174,56 @@ internal fun BoxPanel(viewModel: MainViewModel) {
             }
         }
 
+        // What the box holds (as it last said: it is shown while the box is asleep too), and what is waiting to be done there.
+        val books by box.books.collectAsStateWithLifecycle()
+        val stale by box.stale.collectAsStateWithLifecycle()
+        var removing by remember { mutableStateOf<BoxCard?>(null) }
+        if (books.listedAt != 0L) {
+            SettingsGroup(stringResource(R.string.box_cards_title)) {
+                Text(
+                    listOfNotNull(
+                        stringResource(R.string.box_cards_count, books.onBox.size),
+                        books.freeMb.takeIf { it >= 0 }?.let { stringResource(R.string.box_cards_free, megabytes(it * 1024)) },
+                        if (connected) null else stringResource(R.string.box_cards_as_last_seen)
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+                for (there in books.onBox) {
+                    val card = cards.firstOrNull { it.uid.equals(there.uid, ignoreCase = true) }
+                    val going = books.remove.any { it.equals(there.uid, ignoreCase = true) }
+                    val what = when {
+                        going -> stringResource(R.string.box_card_removing)
+                        !there.complete -> stringResource(R.string.box_card_part)
+                        card != null && card.uid in stale -> stringResource(R.string.box_card_update)
+                        card == null -> stringResource(R.string.box_card_other)
+                        else -> null
+                    }
+                    SettingRow(
+                        title = card?.displayName(context) ?: there.name.ifBlank { there.uid },
+                        note = listOfNotNull(megabytes(there.kb), what).joinToString(" · "),
+                        control = { TextButton(onClick = { removing = there }, enabled = !going) { Text(stringResource(R.string.box_card_remove)) } }
+                    )
+                }
+            }
+        }
+        removing?.let { there ->
+            val name = cards.firstOrNull { it.uid.equals(there.uid, ignoreCase = true) }?.displayName(context) ?: there.name.ifBlank { there.uid }
+            AlertDialog(
+                onDismissRequest = { removing = null },
+                title = { Text(stringResource(R.string.box_card_remove_title, name)) },
+                text = { Text(stringResource(if (connected) R.string.box_card_remove_body else R.string.box_card_remove_body_away)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        box.removeFromBox(there.uid)
+                        removing = null
+                    }) { Text(stringResource(R.string.box_card_remove)) }
+                },
+                dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.common_cancel)) } }
+            )
+        }
+
         val now = state
         if ((connected || sending != null) && now != null) {
             SettingsGroup(stringResource(R.string.box_now_title)) {
@@ -304,6 +355,10 @@ private fun HeadphonesGroup(headphones: BoxHeadphones) {
         if (looked && !now.looking && found.isEmpty() && !now.connected) SettingRow(title = stringResource(R.string.box_hp_found_none))
     }
 }
+
+/** A size in KB, as "48 MB" (or "1.2 GB"). */
+private fun megabytes(kb: Long): String =
+    if (kb >= 1024 * 1024) "%.1f GB".format(kb / 1024f / 1024f) else "${(kb + 512) / 1024} MB"
 
 @Composable
 private fun nowPlaying(state: BoxState, cardName: String?): String = when {

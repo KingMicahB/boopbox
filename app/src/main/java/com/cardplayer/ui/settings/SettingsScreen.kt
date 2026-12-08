@@ -717,7 +717,10 @@ private fun LazyListScope.cardsSection(
             // Quick share: pack it as a .boop and open the share sheet.
             onShare = { viewModel.exportBoop(card) { file -> context.startActivity(BoopFile.shareIntent(context, file)) } },
             onPlay = { viewModel.playNow(card) },
-            extra = { YouTubeCacheStatus(viewModel.player.youtubeCache, card, settings.youtubeAutoCache) }
+            extra = {
+                YouTubeCacheStatus(viewModel.player.youtubeCache, card, settings.youtubeAutoCache)
+                BoxMark(viewModel, card)
+            }
         )
     }
     // Every card's sticker at once (all of them, whatever the search shows), in the list's order.
@@ -1554,6 +1557,28 @@ fun SectionTitle(text: String, info: String? = null) {
         modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
         style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.primary
+    )
+}
+
+/** A line on a card in the list when the speaker box has it too (and whether the box still has to catch up with it). */
+@Composable
+private fun BoxMark(viewModel: MainViewModel, card: CardModel) {
+    val books by viewModel.box.books.collectAsStateWithLifecycle()
+    val stale by viewModel.box.stale.collectAsStateWithLifecycle()
+    val there = books.onBox.firstOrNull { it.uid.equals(card.uid, ignoreCase = true) } ?: return
+    Text(
+        text = stringResource(
+            when {
+                books.remove.any { it.equals(card.uid, ignoreCase = true) } -> R.string.box_card_removing
+                card.uid in stale -> R.string.box_mark_update
+                !there.complete -> R.string.box_mark_part
+                else -> R.string.box_mark_there
+            }
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
     )
 }
 

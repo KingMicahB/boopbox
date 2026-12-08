@@ -68,7 +68,8 @@ String cardJson(const char *uid, bool files) {
   lift = kept;
   String out = String("{\"e\":\"cardinfo\",\"uid\":\"") + uid + "\",\"name\":\"" + jsonEscape(cardName(uid)) + "\",\"n\":" + songs +
                ",\"kb\":" + String((uint32_t)((bytes + 1023) >> 10)) + ",\"done\":" + (complete ? 1 : 0) + ",\"lift\":\"" + liftName(rule.mode) +
-               "\",\"grace\":" + rule.graceSec + ",\"again\":\"" + againName(rule.again) + "\"";
+               "\",\"grace\":" + rule.graceSec + ",\"again\":\"" + againName(rule.again) + "\",\"shuffle\":" + (rule.shuffle ? 1 : 0) +
+               ",\"sleep\":" + rule.sleepMin;
   int song = 0;
   uint32_t sec = 0;
   if (placeRead(uid, song, sec)) out += String(",\"song\":") + song + ",\"sec\":" + String(sec);

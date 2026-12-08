@@ -126,6 +126,8 @@ object BoxSend {
         put("grace", settings.cardRemovedGraceSeconds.coerceIn(0, 30))
         // Put on again later: carries on where it was, or starts over (the card's "continue" choice).
         put("again", if (card.continues) "continue" else "restart")
+        put("shuffle", if (card.shuffle) 1 else 0)
+        put("sleep", card.sleepMinutes.coerceIn(0, 600))
     }
 
     private const val CARD_FILE = "card.json"

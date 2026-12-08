@@ -49,19 +49,21 @@
 //                                                       "files":["001.mp3",...]}
 //                                                       (done 0 = only part of it has arrived; again "" =
 //                                                       nothing said; song / sec = its kept place, if any)
-//   {"c":"cardset","uid":"04A1B2C3","lift":"keep","grace":3,"again":"restart","place":0}
+//   {"c":"cardset","uid":"04A1B2C3","lift":"keep","grace":3,"again":"restart","shuffle":0,"sleep":0,"place":0}
 //                                                       its rules, any of them (lift.h); "place":0 forgets
-//                                                       where it had got to. Answer: its {"e":"cardinfo"}
+//                                                       where it had got to, "song":2,"sec":41 sets it.
+//                                                       Answer: its {"e":"cardinfo"}
 //   {"c":"cardrm","uid":"04A1B2C3"}                     the box forgets the card: its songs are deleted
 //   Adding a card, or giving one other songs, is the sending that was there already: "wifi",
 //   then its files over Wi-Fi (http.h), "incoming" / "done". Songs are too big for Bluetooth.
 //   {"c":"nocard","uid":"04A1B2C3"}                     the phone has nothing for that card
-//   {"c":"lift","uid":"04A1B2C3","mode":"stop","grace":3,"again":"continue"}
+//   {"c":"lift","uid":"04A1B2C3","mode":"stop","grace":3,"again":"continue","shuffle":0,"sleep":0}
 //                                                       what taking that card away does: "stop", "pause" or
 //                                                       "keep" (playing: a card that is only tapped), after
 //                                                       that many seconds to put it back; and, if said, what
 //                                                       touching the box with it again does: "continue" or
-//                                                       "restart" (lift.h)
+//                                                       "restart"; its songs in a new order each time; and
+//                                                       a sleep timer of its own, in minutes (lift.h)
 // Box to phone:
 //   {"e":"card","uid":"04A1B2C3","have":0}              a card was put on that the box has not got
 //                                                       (have 1: only part of it)
@@ -340,8 +342,12 @@ void linkHandle(const String &m) {
       else if (c == "cardrm") {
         if (!cardRemove(uid.c_str())) why = "could not delete it";
       } else {
-        if (c == "cardset" && !liftSet(uid.c_str(), jsonStr(m, "lift"), jsonNum(m, "grace", -1), jsonStr(m, "again"))) why = "not a rule";
+        if (c == "cardset" && !liftSet(uid.c_str(), jsonStr(m, "lift"), jsonNum(m, "grace", -1), jsonStr(m, "again"), jsonNum(m, "shuffle", -1),
+                                       jsonNum(m, "sleep", -1)))
+          why = "not a rule";
         if (!why && c == "cardset" && jsonHas(m, "place") && jsonNum(m, "place", 1) == 0) placeForget(uid.c_str());
+        // The phone knows where the card had got to (it was played there since): the box picks it up from there.
+        if (!why && c == "cardset" && jsonHas(m, "song")) placeWrite(uid.c_str(), (int)jsonNum(m, "song", 0), (uint32_t)jsonNum(m, "sec", 0));
         if (!why) out = cardJson(uid.c_str(), c == "cardget");
       }
     }
@@ -354,7 +360,9 @@ void linkHandle(const String &m) {
     }
   } else if (c == "lift") {
     PlayerGuard g;
-    linkReply(m, liftSet(jsonStr(m, "uid").c_str(), jsonStr(m, "mode"), jsonNum(m, "grace", 0), jsonStr(m, "again")), "not a card and stop, pause or keep");
+    linkReply(m, liftSet(jsonStr(m, "uid").c_str(), jsonStr(m, "mode"), jsonNum(m, "grace", 0), jsonStr(m, "again"), jsonNum(m, "shuffle", -1),
+                         jsonNum(m, "sleep", -1)),
+              "not a card and stop, pause or keep");
   } else if (c == "nocard") {
     Serial.printf("card %s: the phone has nothing for it\n", jsonStr(m, "uid").c_str());
     playerAnswered(jsonStr(m, "uid").c_str(), false);

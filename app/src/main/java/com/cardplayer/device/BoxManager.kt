@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -98,6 +99,12 @@ class BoxManager(private val app: BoopBoxApp) {
     private val wifi = BoxWifi(app)
     private val json = Json { ignoreUnknownKeys = true }
     private val sendLock = Mutex()
+    private val shelf = BoxShelf(app)
+    /** The box is listing its cards: they arrive one line each, and are taken together at the end. */
+    private val listing = mutableListOf<BoxCard>()
+    private val catchUpLock = Mutex()
+    /** Sends that did not work, so the same card is not tried over and over until the app starts again or the card changes. */
+    private val triedAndFailed = mutableSetOf<String>()
     /** Set while the phone is on the box's hotspot: commands go this way then, since the box's Bluetooth is off. */
     @Volatile
     private var overWifi: BoxClient? = null
@@ -115,6 +122,13 @@ class BoxManager(private val app: BoopBoxApp) {
 
     private val _sending = MutableStateFlow<BoxSending?>(null)
     val sending: StateFlow<BoxSending?> = _sending.asStateFlow()
+
+    /** The cards on the box as it last listed them, and what is waiting to be done there ([BoxBooks]). Kept between runs. */
+    val books: StateFlow<BoxBooks> = shelf.books
+
+    private val _stale = MutableStateFlow<Set<String>>(emptySet())
+    /** Cards on the box that were changed on this phone since they were sent: they go again when the box is there and quiet. */
+    val stale: StateFlow<Set<String>> = _stale.asStateFlow()
 
     private val _networks = MutableStateFlow<List<String>>(emptyList())
     /** The Wi-Fi networks the box knows, by name (as it last said). */
@@ -148,6 +162,14 @@ class BoxManager(private val app: BoopBoxApp) {
                 else uids.mapNotNull { uid -> cards.firstOrNull { it.uid == uid }?.let { BoxSend.liftCommand(it, s) } }
             }.distinctUntilChanged().collect { rules -> rules.forEach { say(it) } }
         }
+        scope.launch {
+            // A card was changed or deleted on the phone: the box follows. With the box away, what is to be done
+            // is kept (BoxShelf) and done at its next sign-in. (A moment's wait: the editor saves in steps.)
+            combine(app.cards.cards, app.settings.settings) { cards, _ -> cards }.collectLatest {
+                delay(3000)
+                catchUp()
+            }
+        }
     }
 
     /** The app has come to the front, or Bluetooth has just been allowed: look for the box now, not just patiently. */
@@ -175,6 +197,8 @@ class BoxManager(private val app: BoopBoxApp) {
     fun unpair() {
         link.close()
         store.forget()
+        shelf.forget()
+        _stale.value = emptySet()
         _state.value = null
         BoxService.stop(app)
     }
@@ -194,6 +218,27 @@ class BoxManager(private val app: BoopBoxApp) {
                 say(boxSettings(app.settings.settings.value))
                 say(buildJsonObject { put("c", "get") })  // its answer carries the box's name
                 headphones.onSignedIn()
+                askCards()  // (and what is waiting for the box is done when the list has come: catchUp)
+            }
+            "cardinfo" -> BoxCard.from(event)?.let { card ->
+                synchronized(listing) { listing.removeAll { it.uid.equals(card.uid, ignoreCase = true) }; listing += card }
+                // (Also the answer to a change of one card: the list on screen follows at once.)
+                shelf.update { b -> if (b.onBox.any { it.uid.equals(card.uid, ignoreCase = true) }) b.copy(onBox = b.onBox.map { if (it.uid.equals(card.uid, ignoreCase = true)) card else it }) else b }
+            }
+            "cards" -> scope.launch {
+                val last = synchronized(listing) { listing.lastOrNull()?.uid }
+                if (event.int("more") == 1 && last != null) {
+                    say(buildJsonObject {
+                        put("c", "cards")
+                        put("after", last)
+                        put("max", LIST_PAGE)
+                    })
+                } else {
+                    val all = synchronized(listing) { listing.toList() }
+                    val free = event["sdFreeMB"]?.jsonPrimitive?.content?.toLongOrNull() ?: -1
+                    shelf.update { it.copy(onBox = all, freeMb = free, listedAt = System.currentTimeMillis()) }
+                    catchUp()
+                }
             }
             "hp" -> headphones.onEvent(event)
             "settings" -> {
@@ -506,6 +551,9 @@ class BoxManager(private val app: BoopBoxApp) {
                 // (After the files: sending clears the card's folder of everything else.)
                 over.command(BoxSend.liftCommand(card, app.settings.settings.value).toString())
                 mark("all copied")
+                val key = keyOf(card, tracks)
+                shelf.update { it.copy(sent = it.sent + (card.uid to key)) }
+                _stale.value = _stale.value - card.uid
                 takeStateFrom(over.command(buildJsonObject {
                     put("c", "done")
                     put("uid", card.uid)
@@ -548,6 +596,115 @@ class BoxManager(private val app: BoopBoxApp) {
             } catch (_: IOException) {
                 return false
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- the cards on the box
+
+    /** Asks the box which cards it has (they come as events: "cardinfo" lines, then "cards"). */
+    private suspend fun askCards() {
+        synchronized(listing) { listing.clear() }
+        say(buildJsonObject {
+            put("c", "cards")
+            put("max", LIST_PAGE)
+        })
+    }
+
+    /** The "On the box" list wants to be fresh. */
+    fun refreshCards() {
+        scope.launch { if (link.signedIn.value) askCards() }
+    }
+
+    /**
+     * Takes a card off the box (its songs there are deleted; the card on the phone is untouched). With the box
+     * away it is remembered and done when the box is back.
+     */
+    fun removeFromBox(uid: String) {
+        shelf.update { it.copy(remove = it.remove + uid, sent = it.sent - uid) }
+        scope.launch { catchUp() }
+    }
+
+    /** What decides which files the box should hold for [card] (see [BoxShelf.contentKey]). */
+    private suspend fun keyOf(card: Card, known: List<BoxSend.Track>? = null): String {
+        // A podcast or Yoto card stands for whatever the phone has downloaded for it just now (the newest episode).
+        val extra = if (card.sourceType == SourceType.PODCAST || card.sourceType == SourceType.YOTO) {
+            try {
+                (known ?: withContext(Dispatchers.IO) { BoxSend.tracksOf(app, card) }).joinToString(";") { it.title }
+            } catch (_: Exception) {
+                ""
+            }
+        } else ""
+        return BoxShelf.contentKey(card, extra)
+    }
+
+    /**
+     * Brings the box up to date with the phone: cards deleted here are taken off it, the rules of every card it
+     * has are set to the phone's, and a card that was changed here since it was sent is sent again (one at a
+     * time, and not while the box is playing). Called at every sign-in once the box has listed its cards, and
+     * whenever a card changes on the phone; with the box away it only notes what was deleted.
+     */
+    private suspend fun catchUp() {
+        if (store.box.value == null) return
+        val cards = app.cards.cards.value
+        val gone = BoxShelf.deleted(shelf.books.value, cards)
+        if (gone.isNotEmpty()) shelf.update { it.copy(remove = it.remove + gone, sent = it.sent - gone) }
+        if (!link.signedIn.value || !catchUpLock.tryLock()) return
+        try {
+            for (uid in shelf.books.value.remove) {
+                val answer = try {
+                    link.request(buildJsonObject {
+                        put("c", "cardrm")
+                        put("uid", uid)
+                    }, timeoutMs = 20_000)  // (deleting a long audiobook's files takes the box a while)
+                } catch (_: Exception) {
+                    return
+                }
+                if (answer.str("e") == "ok" || answer.str("why") == "no such card") {
+                    BoxLog.note(TAG, "took $uid off the box")
+                    shelf.update { b -> b.copy(remove = b.remove - uid, onBox = b.onBox.filterNot { it.uid.equals(uid, ignoreCase = true) }) }
+                }
+            }
+            val settings = app.settings.settings.value
+            val stale = mutableSetOf<String>()
+            var toSend: Card? = null
+            for (there in shelf.books.value.onBox) {
+                val card = cards.firstOrNull { it.uid.equals(there.uid, ignoreCase = true) } ?: continue
+                val rule = BoxSend.liftCommand(card, settings)
+                if (rule.str("mode") != there.lift || rule.int("grace") != there.grace || rule.str("again") != there.again ||
+                    rule.int("shuffle") != there.shuffle || rule.int("sleep") != there.sleepMin
+                ) {
+                    // (As "cardset": its answer is the card as the box now has it, which the list takes.)
+                    say(buildJsonObject {
+                        put("c", "cardset")
+                        put("uid", card.uid)
+                        put("lift", rule.str("mode"))
+                        put("grace", rule.int("grace"))
+                        put("again", rule.str("again"))
+                        put("shuffle", rule.int("shuffle"))
+                        put("sleep", rule.int("sleep"))
+                    })
+                }
+                val sentKey = shelf.books.value.sent[card.uid] ?: continue
+                if (!BoxSend.canSend(card)) continue
+                val key = keyOf(card)
+                if (key != sentKey) {
+                    stale += card.uid
+                    if (toSend == null && "${card.uid}/$key" !in triedAndFailed) toSend = card
+                }
+            }
+            _stale.value = stale
+            val now = _state.value
+            val card = toSend ?: return
+            if (sendLock.isLocked || (now != null && now.loaded && !now.paused)) return
+            BoxLog.note(TAG, "${card.uid} was changed on the phone: sending it to the box again")
+            try {
+                sendCard(card)  // (the box signs in again afterwards, which brings the next one)
+            } catch (e: Exception) {
+                BoxLog.trouble(TAG, "could not send ${card.uid} again", e)
+                triedAndFailed += "${card.uid}/${keyOf(card)}"
+            }
+        } finally {
+            catchUpLock.unlock()
         }
     }
 
@@ -657,5 +814,7 @@ class BoxManager(private val app: BoopBoxApp) {
         const val HOTSPOT_START_MS = 700L
         /** How long the first song gets to start playing from the phone before the copying begins. */
         const val HEAD_START_MS = 6_000L
+        /** Cards per answer when the box lists what it has (each is a line over Bluetooth). */
+        const val LIST_PAGE = 20
     }
 }
