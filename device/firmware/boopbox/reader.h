@@ -331,10 +331,12 @@ void readerTask(void *) {
       if (complained) Serial.println("reader: answering again");
       complained = false;
     }
-    if (deepSleepWanted) {  // the box is switching off: the reader sleeps too, until it is spoken to again
-      static const uint8_t powerDown[] = {0x16, 0x80};
-      uint8_t answer[4];
-      readerCommand(powerDown, sizeof powerDown, answer, sizeof answer, 200);
+    if (deepSleepWanted) {
+      // The box is switching off: the reader's radio field goes off, and that is all. Its own
+      // "power down" command (0x16) is not used: on 2026-12-08 the reader came out of it hung,
+      // holding the clock line low, and only cutting its power brought it back, which a box on a
+      // battery with no switch never does. (Its reset pin is not wired: no pin left for it.)
+      readerFieldOff();
       readerParked = true;
       vTaskSuspend(nullptr);
     }
