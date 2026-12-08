@@ -107,10 +107,15 @@ after the one-time approval on the phone; the earphone socket's switch; Bluetoot
 (Sony WH-1000XM4): set up, found again after a restart and after a nap, a card played through
 them, smooth.
 
-Not checked on the box at all (written 2026-12-08, built but not flashed): the battery's power
-times, off as a light sleep and waking from it with either knob, a card's "touched again" rule
-and its kept place, and the phone's card commands (`cards`, `cardget`, `cardset`, `cardrm`).
-From the serial port: `cards`, `rule <UID> keep restart`, `nap now`, `deep now`, `off deep`.
+Checked on the kit from the serial port (2026-12-08): a card that is only tapped and starts over
+when tapped again; a card that pauses and continues, with another card played in between (its
+place came back from the SD card); `cards`, `cardget`, `cardset`, `cardrm` (typed after `say`);
+the volume at nothing pausing and turned up carrying on; the nap after a minute and waking from
+it; going off as a light sleep (it stayed asleep, the serial port does not wake it).
+
+Not checked yet: waking the box that is off with each knob (and whether knob pins left
+unconnected wake it by themselves); off as a deep sleep; the card commands over Bluetooth itself;
+what the board draws from the battery in each state.
 
 Not checked yet: waking the switched-off box with knob 2; the headphones' buttons; headphones
 together with a card fetch over Wi-Fi (memory is thin then); M4A audiobooks through headphones.

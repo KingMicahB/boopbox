@@ -64,7 +64,13 @@ void onAudioEvent(Audio::msg_t m) {
 
 // ---------------------------------------------------------------- volume
 
-// Sets the loudness, never above the grown-up's limit (or bedtime's).
+void playerPause();
+void playerResume();
+bool volumePaused = false;  // paused because the volume was turned down to nothing
+
+// Sets the loudness, never above the grown-up's limit (or bedtime's). Turned down to nothing is a
+// pause (the box has no other way to say "stop for now", and a paused box can go to sleep);
+// turning it up again carries on.
 void setVolume(int v) {
   v = constrain(v, 0, volumeLimit());
   if (v != settings.volume) {
@@ -72,6 +78,27 @@ void setVolume(int v) {
     settingsChanged();
   }
   codecVolume(v);
+  if (playerLock) {
+    xSemaphoreTakeRecursive(playerLock, portMAX_DELAY);
+    if (v == 0 && trackLoaded && !trackPaused) {
+      playerPause();
+      volumePaused = true;
+      Serial.println("play: paused (the volume is at nothing)");
+    } else if (v > 0 && volumePaused) {
+      volumePaused = false;
+      // (Not a card that has to stay on and has been taken away meanwhile.)
+      bool mayPlay = !playingCard[0] || strcmp(cardOnReader, playingCard) == 0;
+      if (!mayPlay) {
+        liftRuleFor(playingCard);
+        mayPlay = lift.mode == LIFT_KEEP;
+      }
+      if (trackLoaded && trackPaused && mayPlay) {
+        playerResume();
+        Serial.println("play: carrying on (the volume is up again)");
+      }
+    }
+    xSemaphoreGiveRecursive(playerLock);
+  }
   linkSendState();
 }
 
@@ -153,6 +180,7 @@ void placeKeep() {
 
 void playerStop() {
   PlayerGuard g;
+  volumePaused = false;
   placeKeep();
   audio.stopSong();
   trackLoaded = false;
@@ -184,6 +212,11 @@ bool startTrack(int i, uint32_t atSec = 0) {
       if (playingCard[0]) {  // a card that continues: its place is kept song by song
         liftRuleFor(playingCard);
         if (lift.again == AGAIN_CONTINUE) placeWrite(playingCard, i, atSec);
+      }
+      if (settings.volume == 0) {  // nothing would be heard: it waits for the volume to be turned up
+        playerPause();
+        volumePaused = true;
+        Serial.println("play: waiting, the volume is at nothing");
       }
       linkSendState();
       return true;
@@ -224,6 +257,10 @@ void playerPause() {
 void playerResume() {
   PlayerGuard g;
   if (!trackLoaded || !trackPaused) return;
+  if (settings.volume == 0) {  // nothing would be heard: it carries on when the volume is turned up
+    volumePaused = true;
+    return;
+  }
   if (trackWaiting) {
     trackPaused = false;
     waitTriedMs = waitStreamMs = millis() - 60000;  // try it at once

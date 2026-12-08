@@ -16,7 +16,8 @@
 //                              answers with where the songs can be had, the box plays the first
 //                              one from the phone at once, and the phone copies the whole card
 //                              to the SD card meanwhile, so next time the box needs no phone.
-// Knobs (knobs.h): knob 1 = volume, knob 2 = next song / back.
+// Knobs (knobs.h): knob 1 = volume, knob 2 = next song / back. The volume turned down to nothing
+//   pauses; turned up again it carries on (player.h).
 // Phone (link.h): Bluetooth LE, always on while the box is awake. Wi-Fi (hotspot.h, http.h) is
 //   off until the phone asks for the box's hotspot to send songs, and closes again afterwards.
 // Pairing (reader.h): hold the phone, with the BoopBox app, on the reader.
@@ -317,10 +318,15 @@ void command(String line) {
     settingsSave();
     Serial.printf("power: naps after %u min, off after %u min (0 = never)\n", settings.napAfterMin, settings.deepAfterMin);
   } else if (line.startsWith("say ")) {
-    // What a phone would say over Bluetooth, typed here instead; the answers are printed.
-    String answer;
+    // What a phone would say over Bluetooth, typed here instead; the answers are printed. (No
+    // sign-in is asked for: whoever has the serial port can read the secret anyway. "hi" and
+    // "auth" themselves go through as they are, to try the sign-in.)
+    String said = line.substring(4), c = jsonStr(said, "c"), answer;
+    bool wasAuthed = linkAuthed, signingIn = c == "hi" || c == "auth";
     linkHttpAnswer = &answer;
-    linkHandle(line.substring(4));
+    if (!signingIn) linkAuthed = true;
+    linkHandle(said);
+    if (!signingIn) linkAuthed = wasAuthed;
     linkHttpAnswer = nullptr;
     Serial.print(answer);
   } else if (line == "quiet") {
