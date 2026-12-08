@@ -92,11 +92,26 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
     /** A Bluetooth connection to the box is up (not yet necessarily signed in). */
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
+    private val _rssi = MutableStateFlow<Int?>(null)
+    /** How strongly the phone hears the box over Bluetooth, in dBm (asked every few seconds); null = not connected. */
+    val rssi: StateFlow<Int?> = _rssi.asStateFlow()
+
     private val _signedIn = MutableStateFlow(false)
     /** The box has accepted this phone: commands can be sent. */
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
     init {
+        scope.launch {
+            while (true) {
+                delay(3000)
+                if (_connected.value) {
+                    try {
+                        gatt?.readRemoteRssi()
+                    } catch (_: SecurityException) {
+                    }
+                }
+            }
+        }
         scope.launch {
             for (step in steps) {
                 try {
@@ -175,6 +190,7 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
                 BoxLog.note(TAG, "disconnected (status $status)")
                 _connected.value = false
                 _signedIn.value = false
+                _rssi.value = null
                 failWaiting()
                 // A patient connection keeps waiting for the box by itself. A direct one is over: wait patiently now.
                 if (directTry && g == gatt) {
@@ -196,6 +212,10 @@ class BoxLink(private val context: Context, private val scope: CoroutineScope, p
                 delay(2500)
                 steps.trySend { start(g) }
             }
+        }
+
+        override fun onReadRemoteRssi(g: BluetoothGatt, rssi: Int, status: Int) {
+            if (status == BluetoothGatt.GATT_SUCCESS && _connected.value) _rssi.value = rssi
         }
 
         override fun onMtuChanged(g: BluetoothGatt, newMtu: Int, status: Int) {

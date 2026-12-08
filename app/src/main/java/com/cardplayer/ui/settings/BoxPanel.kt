@@ -120,6 +120,24 @@ internal fun BoxPanel(viewModel: MainViewModel) {
             }
             SettingRow(title = status)
             sending?.let { LinearProgressIndicator(progress = { it.progress }, modifier = Modifier.fillMaxWidth()) }
+            // How good the connection is, each way it travels: Bluetooth as the phone hears the box, Wi-Fi as the
+            // box hears the other side (it is only on while a card is being sent: what is shown then stays).
+            val bluetoothSignal by box.bluetoothSignal.collectAsStateWithLifecycle()
+            val wifiSignal by box.wifiSignal.collectAsStateWithLifecycle()
+            val bluetoothLine = bluetoothSignal?.let { stringResource(R.string.box_signal_bt, signalWord(it), it) }
+                ?: stringResource(R.string.box_signal_bt_none)
+            val wifiLine = wifiSignal?.let {
+                stringResource(
+                    when {
+                        it.hotspot && it.now -> R.string.box_signal_hotspot
+                        it.hotspot -> R.string.box_signal_hotspot_last
+                        it.now -> R.string.box_signal_home
+                        else -> R.string.box_signal_home_last
+                    },
+                    signalWord(it.dbm), it.dbm
+                )
+            } ?: stringResource(R.string.box_signal_wifi_none)
+            SettingRow(title = stringResource(R.string.box_signal_title), note = bluetoothLine + "\n" + wifiLine)
             // The player screen itself, pointed at the box: the same touches, and the card shelf to start a card there.
             SettingRow(
                 title = stringResource(R.string.box_remote),
@@ -167,9 +185,15 @@ internal fun BoxPanel(viewModel: MainViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
             )
+            val heard by box.heard.collectAsStateWithLifecycle()
             for (ssid in networks) {
+                // (How well the box heard it the last time it looked around: a network it can hardly hear is no use to it.)
+                val heardNote = heard?.let { all ->
+                    all[ssid]?.let { stringResource(R.string.box_wifi_heard, signalWord(it), it) } ?: stringResource(R.string.box_wifi_not_heard)
+                }
                 SettingRow(
                     title = ssid,
+                    note = heardNote,
                     control = { TextButton(onClick = { box.forgetNetwork(ssid) }, enabled = connected) { Text(stringResource(R.string.box_wifi_forget)) } }
                 )
             }
@@ -425,6 +449,16 @@ private fun HeadphonesGroup(headphones: BoxHeadphones) {
 }
 
 /** A card as it looks in the hand, small, at the start of a row: its sticker, or its picture on a card of its own colour. */
+/** A strength in dBm, in a word. */
+@Composable
+private fun signalWord(dbm: Int): String = stringResource(
+    when {
+        dbm >= -65 -> R.string.box_signal_strong
+        dbm >= -78 -> R.string.box_signal_fair
+        else -> R.string.box_signal_weak
+    }
+)
+
 @Composable
 private fun CardFace(card: Card, pixel: Boolean) {
     CardSticker(

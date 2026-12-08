@@ -63,8 +63,14 @@ data class BoxState(
     val sleepSec: Int = 0,
     val fromPhone: Boolean = false,
     /** The song is loaded but not sounding yet: it is still on its way from the phone. */
-    val waiting: Boolean = false
+    val waiting: Boolean = false,
+    /** While the box has Wi-Fi on: "home" or "hot" (its hotspot), and how strongly it hears the other side in dBm (0 = not known). */
+    val wifiKind: String = "",
+    val wifiRssi: Int = 0
 )
+
+/** How strongly the box heard the other side of its Wi-Fi the last time it was on ([hotspot] = its own hotspot). [now] = it is on. */
+data class BoxWifiSignal(val hotspot: Boolean, val dbm: Int, val now: Boolean)
 
 /**
  * When the box saves its battery (power.h): after [napAfterMin] minutes with nothing playing it sleeps, looking
@@ -127,6 +133,15 @@ class BoxManager(private val app: BoopBoxApp) {
 
     private val _state = MutableStateFlow<BoxState?>(null)
     val state: StateFlow<BoxState?> = _state.asStateFlow()
+
+    /** How strongly the phone hears the box over Bluetooth, in dBm; null = not connected. */
+    val bluetoothSignal: StateFlow<Int?> = link.rssi
+    private val _wifiSignal = MutableStateFlow<BoxWifiSignal?>(null)
+    /** The box's Wi-Fi the last time it was on (see [BoxWifiSignal]); null = not since the app started. */
+    val wifiSignal: StateFlow<BoxWifiSignal?> = _wifiSignal.asStateFlow()
+    private val _heard = MutableStateFlow<Map<String, Int>?>(null)
+    /** The networks the box heard at its last look around, and how strongly (dBm); null = it has not looked yet. */
+    val heard: StateFlow<Map<String, Int>?> = _heard.asStateFlow()
 
     private val _sending = MutableStateFlow<BoxSending?>(null)
     val sending: StateFlow<BoxSending?> = _sending.asStateFlow()
@@ -284,12 +299,14 @@ class BoxManager(private val app: BoopBoxApp) {
                 if (nap != null && off != null) _power.value = BoxPower(nap, off)
                 event["nets"]?.let { nets -> _networks.value = try { nets.jsonArray.map { it.jsonPrimitive.content } } catch (_: Exception) { emptyList() } }
             }
-            "nets" -> if (_scan.value is BoxScan.Looking) {
+            "nets" -> {
                 val seen = try { event["seen"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty() } catch (_: Exception) { emptyList() }
-                _scan.value = BoxScan.Found(seen)
+                takeHeard(event, seen)
+                if (_scan.value is BoxScan.Looking) _scan.value = BoxScan.Found(seen)
             }
             "wififail" -> {
                 val seen = try { event["seen"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty() } catch (_: Exception) { emptyList() }
+                if (event["dbm"] != null) takeHeard(event, seen)
                 val reason = event.str("why").orEmpty()
                 BoxLog.note(TAG, "the box could not use the home Wi-Fi: $reason; it hears $seen")
                 // No network the box knows where the phone is now: next time straight to the hotspot, as long
@@ -301,9 +318,22 @@ class BoxManager(private val app: BoopBoxApp) {
                     BoxWifiNotice.show(app)
                 }
             }
-            "state" -> _state.value = parseState(event)
+            "state" -> takeState(parseState(event))
             "card" -> event.str("uid")?.let { uid -> scope.launch { onCardAsked(uid) } }
         }
+    }
+
+    /** The strengths that came with the names of a look around ("dbm", in the same order). */
+    private fun takeHeard(event: JsonObject, seen: List<String>) {
+        val dbm = try { event["dbm"]?.jsonArray?.map { it.jsonPrimitive.content.toIntOrNull() ?: 0 }.orEmpty() } catch (_: Exception) { emptyList() }
+        if (dbm.size == seen.size) _heard.value = seen.zip(dbm).toMap()
+    }
+
+    private fun takeState(s: BoxState) {
+        _state.value = s
+        val last = _wifiSignal.value
+        if (s.wifiKind.isNotEmpty() && s.wifiRssi != 0) _wifiSignal.value = BoxWifiSignal(s.wifiKind == "hot", s.wifiRssi, now = true)
+        else if (s.wifiKind.isEmpty() && last?.now == true) _wifiSignal.value = last.copy(now = false)
     }
 
     private fun parseState(o: JsonObject) = BoxState(
@@ -320,7 +350,9 @@ class BoxManager(private val app: BoopBoxApp) {
         bedtime = o.int("bed") == 1,
         sleepSec = o.int("sleep") ?: 0,
         fromPhone = o.int("fromPhone") == 1,
-        waiting = o.int("wait") == 1
+        waiting = o.int("wait") == 1,
+        wifiKind = o.str("wifi").orEmpty(),
+        wifiRssi = o.int("rssi") ?: 0
     )
 
     /** The phone's volume limit and bedtime, in the box's terms (its volume runs 0..33). */
@@ -358,7 +390,7 @@ class BoxManager(private val app: BoopBoxApp) {
             } catch (_: Exception) {
                 continue
             }
-            if (o.str("e") == "state") _state.value = parseState(o)
+            if (o.str("e") == "state") takeState(parseState(o))
         }
     }
 

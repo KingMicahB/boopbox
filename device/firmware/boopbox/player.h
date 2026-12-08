@@ -48,6 +48,8 @@ struct Incoming {
 } incoming;
 
 bool hotspotIsOpen();
+const char *wifiKind();
+int wifiRssi();
 bool wifiBusy();  // Wi-Fi is on or coming on: the phone can't be asked over Bluetooth, and is fetching a card already
 
 struct PlayerGuard {
@@ -614,7 +616,11 @@ String playerStateJson() {
   s += ",\"vol\":" + String(settings.volume) + ",\"limit\":" + String(volumeLimit());
   s += ",\"bed\":" + String(bedtimeNow() ? 1 : 0);
   s += ",\"sleep\":" + String(sleepAtMs ? (int)((int32_t)(sleepAtMs - millis()) / 1000) : 0);
-  s += ",\"fromPhone\":" + String(trackFromPhone ? 1 : 0) + "}";
+  s += ",\"fromPhone\":" + String(trackFromPhone ? 1 : 0);
+  // While Wi-Fi is on: which kind, and how strongly the box hears the other side (the home
+  // network's transmitter, or the phone on the box's hotspot). 0 = not known.
+  if (hotspotIsOpen()) s += String(",\"wifi\":\"") + wifiKind() + "\",\"rssi\":" + String(wifiRssi());
+  s += "}";
   return s;
 }
 

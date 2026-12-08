@@ -133,6 +133,20 @@ bool hotspotIsOpen() {
   return hotspot;
 }
 
+// For the phone, which shows how good the connection is: the kind of Wi-Fi that is on, and how
+// strongly the box hears the other side of it, in dBm (0 = not known).
+const char *wifiKind() {
+  return !hotspot ? "" : wifiHome ? "home" : "hot";
+}
+
+int wifiRssi() {
+  if (!hotspot) return 0;
+  if (wifiHome) return (int)WiFi.RSSI();
+  wifi_sta_list_t phones;
+  if (esp_wifi_ap_get_sta_list(&phones) != ESP_OK || phones.num == 0) return 0;
+  return (int)phones.sta[0].rssi;
+}
+
 // ---------------------------------------------------------------- the home network
 
 // The names of the networks the box can hear right now, strongest first, as a JSON list (the
@@ -143,6 +157,7 @@ bool hotspotIsOpen() {
 uint8_t bestBssid[6];
 int bestChannel = 0;
 int bestRssi = -1000;
+String seenDbm = "[]";  // how strongly each network of the last look was heard, in the order of its names
 
 // `quick`: a shorter listen on each channel (a second and a half in all instead of up to four):
 // a card is waiting to be fetched, and a network that is missed only means the hotspot.
@@ -150,6 +165,7 @@ String wifiLookAround(int &bestKnown, bool quick = false) {
   bestKnown = -1;
   bestRssi = -1000;
   String seen = "[";
+  seenDbm = "[";
   int n = WiFi.scanNetworks(false, true, false, quick ? 120 : 300);
   int listed = 0;
   for (int i = 0; i < n; i++) {
@@ -166,18 +182,21 @@ String wifiLookAround(int &bestKnown, bool quick = false) {
     String entry = String("\"") + jsonEscape(ssid) + "\"";
     if (listed < 12 && seen.indexOf(entry) < 0) {  // (one network often has several transmitters)
       if (listed) seen += ",";
+      if (listed) seenDbm += ",";
       seen += entry;
+      seenDbm += String((int)WiFi.RSSI(i));
       listed++;
     }
   }
   WiFi.scanDelete();
+  seenDbm += "]";
   return seen + "]";
 }
 
 // The home network did not work: back to Bluetooth, with the reason kept for the phone.
 void homeFailed(const char *why, const String &seen) {
   Serial.printf("wifi: the home network did not work (%s)\n", why);
-  wifiReport = String("{\"e\":\"wififail\",\"why\":\"") + why + "\",\"seen\":" + (seen.length() ? seen : String("[]")) + "}";
+  wifiReport = String("{\"e\":\"wififail\",\"why\":\"") + why + "\",\"seen\":" + (seen.length() ? seen + ",\"dbm\":" + seenDbm : String("[]")) + "}";
   if (incoming.active) playerIncomingDone(incoming.uid);
   if (homeFall) {
     // The phone is waiting to send a card: the hotspot at once. (Going back to Bluetooth to say
@@ -213,7 +232,7 @@ void lookAround() {
   int best;
   String seen = wifiLookAround(best);
   Serial.printf("wifi: it hears %s\n", seen.c_str());
-  wifiReport = String("{\"e\":\"nets\",\"seen\":") + seen + "}";
+  wifiReport = String("{\"e\":\"nets\",\"seen\":") + seen + ",\"dbm\":" + seenDbm + "}";
   radioChanging = true;
   WiFi.mode(WIFI_OFF);
   wifiAwake = false;
