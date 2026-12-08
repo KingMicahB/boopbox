@@ -48,7 +48,7 @@ volatile bool joinOnlyPassword = true;   // ...and every time in the way a wrong
 volatile uint32_t joinBeganMs = 0;       // when the last try began
 volatile bool joinAgain = false;         // turned away: try again (from the loop)
 const uint32_t HOME_JOIN_MS = 12000;  // this long to get onto the network
-const int HOME_WEAKEST_DBM = -90;     // a network fainter than this is not tried
+const int HOME_WEAKEST_DBM = -80;     // a network fainter than this is not tried
 const uint8_t HOME_CALL_TRIES = 4;    // and this many tries to reach the phone on it
 
 // Where the phone is on the home network, and the key it made up for this visit. On the home
@@ -150,10 +150,11 @@ String wifiLookAround(int &bestKnown, bool quick = false) {
   bestKnown = -1;
   bestRssi = -1000;
   String seen = "[";
-  int n = WiFi.scanNetworks(false, false, false, quick ? 120 : 300);
+  int n = WiFi.scanNetworks(false, true, false, quick ? 120 : 300);
   int listed = 0;
   for (int i = 0; i < n; i++) {
     String ssid = WiFi.SSID(i);
+    Serial.printf("wifi: hears \"%s\" on channel %d at %d dBm\n", ssid.c_str(), (int)WiFi.channel(i), (int)WiFi.RSSI(i));
     if (!ssid.length()) continue;
     int known = netFind(ssid.c_str());
     if (known >= 0 && WiFi.RSSI(i) > bestRssi) {

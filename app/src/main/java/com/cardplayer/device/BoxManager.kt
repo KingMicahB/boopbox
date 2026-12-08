@@ -294,7 +294,7 @@ class BoxManager(private val app: BoopBoxApp) {
                 BoxLog.note(TAG, "the box could not use the home Wi-Fi: $reason; it hears $seen")
                 // No network the box knows where the phone is now: next time straight to the hotspot, as long
                 // as the phone stays on this Wi-Fi.
-                if (reason == "none") homeNoUseOn = homeTriedOn
+                if (reason == "none" || reason == "weak") homeNoUseOn = homeTriedOn
                 // ("phone": the network keeps its devices apart; "join": it would not let the box in just now. A password would not help.)
                 if (reason == "none" || reason == "password") {
                     _wifiAsk.value = BoxWifiAsk(reason, seen)
