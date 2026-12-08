@@ -117,9 +117,16 @@ place came back from the SD card); `cards`, `cardget`, `cardset`, `cardrm` (type
 the volume at nothing pausing and turned up carrying on; the nap after a minute and waking from
 it; going off as a light sleep (it stayed asleep, the serial port does not wake it).
 
+Also on 2026-12-08: off as a slower nap (a look every two seconds), reached after the off time
+and woken by a card, which played.
+
 Not checked yet: waking the box that is off with each knob (and whether knob pins left
 unconnected wake it by themselves); off as a deep sleep; the card commands over Bluetooth itself;
 what the board draws from the battery in each state.
+
+Built but never run on the kit (2026-12-08): the phone starting a card (`{"c":"card"}`), cards
+with no sticker ("shelf..." names) living on the box, a card's shuffle and its own sleep timer
+(the fourth and fifth word of its `lift` file), and `cardset` setting a card's place.
 
 Not checked yet: waking the switched-off box with knob 2; the headphones' buttons; headphones
 together with a card fetch over Wi-Fi (memory is thin then); M4A audiobooks through headphones.
