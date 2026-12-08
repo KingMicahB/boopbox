@@ -291,9 +291,45 @@ void readerPoll() {
 
 // A reader that was cut off in the middle of an answer (the ESP32 restarted) keeps holding the
 // data line and answers nothing more. Clocking it by hand lets it finish and let go.
+//
+// Only when the data line really is held: the clocking ends in a start and a stop with nothing
+// between them, and a reader that is in its power-down may take that for a call, begin to wake,
+// and hang with the clock line held low (seen 2026-12-08; only cutting its power cured it).
+// A clock line that is held low is the reader still waking: it is given time, nothing else helps.
+
+// How the reader is woken, kept through a restart by software so that ways can be tried from
+// the serial port without building anew ("wake ..." commands, boopbox.ino).
+RTC_NOINIT_ATTR struct WakeWays {
+  uint32_t magic;
+  uint8_t clockAlways;  // 1 = clock the bus by hand at every start, as the box used to
+  uint8_t poke;         // 0 = no wake call, 1 = its address alone, 2 = a whole command (SAMConfiguration), unanswered
+  uint16_t pauseMs;     // the wait after the wake call
+  uint16_t patienceMs;  // how long the reader may hold the clock line during the wake call
+} wakeWays;
+const uint32_t WAKE_WAYS_SET = 0x3A4E5357;
+
+void wakeWaysEnsure() {
+  if (wakeWays.magic == WAKE_WAYS_SET) return;
+  wakeWays.magic = WAKE_WAYS_SET;
+  wakeWays.clockAlways = 0;
+  wakeWays.poke = 1;
+  wakeWays.pauseMs = 20;
+  wakeWays.patienceMs = 1000;
+}
+
 void readerBusFree() {
+  wakeWaysEnsure();
   Wire1.end();
   pinMode(PIN_READER_SDA, INPUT_PULLUP);
+  pinMode(PIN_READER_SCL, INPUT_PULLUP);
+  delay(2);
+  uint32_t start = millis();
+  while (!digitalRead(PIN_READER_SCL) && millis() - start < 1500) delay(5);
+  if (!wakeWays.clockAlways && digitalRead(PIN_READER_SDA)) {  // nothing is held: nothing to free
+    Wire1.begin(PIN_READER_SDA, PIN_READER_SCL, 100000);
+    Wire1.setTimeOut(50);
+    return;
+  }
   pinMode(PIN_READER_SCL, OUTPUT_OPEN_DRAIN);
   digitalWrite(PIN_READER_SCL, HIGH);
   for (int i = 0; i < 18; i++) {
@@ -312,12 +348,109 @@ void readerBusFree() {
   Wire1.setTimeOut(50);
 }
 
+// Wakes a reader that may be in its power-down: it wakes when it is called by its address, and
+// holds the clock line while it comes round. It is given a long time for that (cut short, it
+// hangs), and a pause before the first real command.
+void readerWake() {
+  wakeWaysEnsure();
+  if (!wakeWays.poke) return;
+  Wire1.setTimeOut(wakeWays.patienceMs);
+  if (wakeWays.poke == 2) {
+    static const uint8_t samFrame[] = {0x00, 0x00, 0xFF, 0x05, 0xFB, 0xD4, 0x14, 0x01, 0x14, 0x01, 0x02, 0x00};
+    readerSend(samFrame, sizeof samFrame);
+  } else {
+    Wire1.beginTransmission(PN532_I2C_ADDR);
+    Wire1.endTransmission();
+  }
+  delay(wakeWays.pauseMs);
+  Wire1.setTimeOut(50);
+}
+
+// The reader's own power-down (it wakes when called by its address). True = it said yes.
+bool readerPowerDown() {
+  static const uint8_t powerDown[] = {0x16, 0x80};
+  uint8_t answer[4];
+  readerFieldOff();
+  return readerCommand(powerDown, sizeof powerDown, answer, sizeof answer, 200) >= 0;
+}
+
+// Trying the power-down from the serial port (boopbox.ino): "reader sleep", "reader wake",
+// "reader soak <n>" (n times down and up again), "reader sleeprestart" (down, then the box
+// restarts, as it does when a knob wakes it from "off").
+enum : uint8_t { RTEST_NONE, RTEST_SLEEP, RTEST_WAKE, RTEST_SOAK, RTEST_SLEEP_RESTART };
+volatile uint8_t readerTest = RTEST_NONE;
+volatile uint16_t readerSoakTimes = 0;
+bool readerAsleep = false;  // sent to its power-down by a test: it is left alone until "reader wake"
+
+bool readerTestWake() {
+  uint32_t start = millis();
+  readerBusFree();
+  readerWake();
+  bool ok = readerBegin();
+  readerAsleep = false;
+  readerFound = ok;
+  Serial.printf("reader: %s after %u ms (lines: data %d, clock %d)\n", ok ? "awake and answering" : "NO ANSWER after its power-down",
+                (unsigned)(millis() - start), digitalRead(PIN_READER_SDA), digitalRead(PIN_READER_SCL));
+  return ok;
+}
+
+void readerRunTest() {
+  uint8_t test = readerTest;
+  readerTest = RTEST_NONE;
+  if (test == RTEST_SLEEP || test == RTEST_SLEEP_RESTART) {
+    bool ok = readerPowerDown();
+    readerAsleep = true;
+    Serial.printf("reader: power-down %s\n", ok ? "taken" : "NOT taken");
+    if (test == RTEST_SLEEP_RESTART) {
+      Serial.println("reader: restarting the box with the reader asleep");
+      Serial.flush();
+      delay(300);
+      ESP.restart();
+    }
+  } else if (test == RTEST_WAKE) {
+    readerTestWake();
+  } else if (test == RTEST_SOAK) {
+    int good = 0, times = readerSoakTimes;
+    for (int i = 0; i < times; i++) {
+      if (!readerPowerDown()) {
+        Serial.printf("reader: soak %d: the power-down was not taken\n", i + 1);
+        break;
+      }
+      vTaskDelay(pdMS_TO_TICKS(300));
+      if (!readerTestWake()) break;
+      good++;
+      vTaskDelay(pdMS_TO_TICKS(150));
+    }
+    Serial.printf("reader: soak done, %d of %d came back\n", good, times);
+  }
+}
+
 void readerTask(void *) {
   readerBusFree();
+  readerWake();
   bool complained = false;
+  // The box went off with the reader in its power-down (the mark is in the flash): does it come back?
+  bool cameFromSleep = prefs.getBool("rdSlept", false);
   for (;;) {
+    if (readerTest != RTEST_NONE) readerRunTest();
+    if (readerAsleep) {
+      vTaskDelay(pdMS_TO_TICKS(100));
+      continue;
+    }
     if (!readerFound) {
       readerFound = readerBegin();
+      if (cameFromSleep) {
+        cameFromSleep = false;
+        prefs.putBool("rdSlept", false);
+        if (readerFound) {
+          Serial.println("reader: back from its power-down");
+        } else {
+          // It did not: never again, until someone says otherwise ("reader powerdown on").
+          settings.readerSleeps = false;
+          prefs.putBool("rdSleeps", false);
+          Serial.println("reader: DID NOT COME BACK from its power-down. It will not be sent there again; cut the box's power once (battery and USB) to bring it back.");
+        }
+      }
       if (!readerFound) {
         if (!complained) {
           Serial.printf("reader: NO ANSWER (its lines read data %d, clock %d; check its wires and switches; trying again every 5 s)\n",
@@ -332,11 +465,17 @@ void readerTask(void *) {
       complained = false;
     }
     if (deepSleepWanted) {
-      // The box is switching off: the reader's radio field goes off, and that is all. Its own
-      // "power down" command (0x16) is not used: on 2026-12-08 the reader came out of it hung,
-      // holding the clock line low, and only cutting its power brought it back, which a box on a
-      // battery with no switch never does. (Its reset pin is not wired: no pin left for it.)
-      readerFieldOff();
+      // The box is switching off: the reader's radio field goes off. Its own power-down (far
+      // less current) only if settings.readerSleeps says so: on 2026-12-08 the reader came out
+      // of it hung once, holding the clock line low, and only cutting its power brought it back,
+      // which a box on a battery with no switch never does. (Its reset pin is not wired: no pin
+      // left for it.) A mark in the flash lets the next start see whether it came back.
+      if (settings.readerSleeps && readerFound) {
+        prefs.putBool("rdSlept", true);
+        readerPowerDown();
+      } else {
+        readerFieldOff();
+      }
       readerParked = true;
       vTaskSuspend(nullptr);
     }

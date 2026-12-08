@@ -50,6 +50,9 @@
 //   steady on|off|auto     the processor stays awake instead of dozing between jobs (an even current,
 //                          no whine in earphones); auto = while the sound outputs are on
 //   amp off|on             the loudspeaker amplifier alone (the earphone socket stays as it is)
+//   reader sleep | reader wake | reader soak <n> | reader sleeprestart   trying the reader's own power-down (reader.h)
+//   reader powerdown on|off   whether a box that is off sends the reader there (kept)
+//   wake clock 0|1 | wake poke 0|1|2 | wake pause <ms> | wake patience <ms> | wake show   how the reader is woken (until power is cut)
 //   reader off|on, bt off|on, outputs hold|auto   switch one thing off at a time to hear what
 //                          it adds to the sound (outputs hold = left on when nothing plays)
 
@@ -335,6 +338,23 @@ void command(String line) {
   } else if (line == "field pulse" || line == "field steady") {
     fieldPulsed = line == "field pulse";
     Serial.printf("reader: its radio field %s\n", fieldPulsed ? "goes off between looks (the old way)" : "stays on between looks");
+  } else if (line == "reader sleep" || line == "reader wake" || line == "reader sleeprestart" || line.startsWith("reader soak")) {
+    readerSoakTimes = constrain(line.substring(11).toInt(), 1, 500);
+    readerTest = line == "reader sleep" ? RTEST_SLEEP : line == "reader wake" ? RTEST_WAKE : line == "reader sleeprestart" ? RTEST_SLEEP_RESTART : RTEST_SOAK;
+  } else if (line == "reader powerdown on" || line == "reader powerdown off") {
+    settings.readerSleeps = line.endsWith("on");
+    settingsSave();
+    Serial.printf("reader: when the box is off it %s\n", settings.readerSleeps ? "is sent to its own power-down" : "only has its radio field off");
+  } else if (line.startsWith("wake ")) {
+    // wake clock 0|1 | wake poke 0|1|2 | wake pause <ms> | wake patience <ms> | wake show
+    wakeWaysEnsure();
+    long n = line.substring(line.lastIndexOf(' ') + 1).toInt();
+    if (line.startsWith("wake clock ")) wakeWays.clockAlways = n != 0;
+    else if (line.startsWith("wake poke ")) wakeWays.poke = constrain(n, 0, 2);
+    else if (line.startsWith("wake pause ")) wakeWays.pauseMs = constrain(n, 0, 2000);
+    else if (line.startsWith("wake patience ")) wakeWays.patienceMs = constrain(n, 10, 5000);
+    Serial.printf("reader: woken with clock-by-hand %d, call %d (0 none, 1 address, 2 command), pause %u ms, patience %u ms; power-down when off: %s\n",
+                  wakeWays.clockAlways, wakeWays.poke, wakeWays.pauseMs, wakeWays.patienceMs, settings.readerSleeps ? "yes" : "no");
   } else if (line == "reader off" || line == "reader on") {
     readerPaused = line == "reader off";
     Serial.printf("reader: %s\n", readerPaused ? "left alone, its radio field off (cards are not noticed until \"reader on\")" : "looking for cards again");
