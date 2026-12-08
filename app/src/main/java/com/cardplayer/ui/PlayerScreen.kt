@@ -41,7 +41,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.IconButton
+import com.cardplayer.device.BoxSend
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -367,9 +371,19 @@ private suspend fun PointerInputScope.detectToddlerTaps(
  * The toddler-facing screen. One big picture in the middle, and the whole screen is the
  * controller: centre tap = play/pause, centre hold = stop, top/bottom = volume, left/right = track.
  */
+/**
+ * [remote] = this is the speaker box's remote (Settings → Speaker box → Remote): the same screen and the same
+ * touches, but what shows is what the box is playing and every touch goes to the box. The phone's own player is
+ * left alone.
+ */
 @Composable
-fun PlayerScreen(viewModel: MainViewModel) {
-    val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
+fun PlayerScreen(viewModel: MainViewModel, remote: Boolean = false) {
+    val nowPlaying by (if (remote) viewModel.boxNowPlaying else viewModel.nowPlaying).collectAsStateWithLifecycle()
+    val boxState by viewModel.box.state.collectAsStateWithLifecycle()
+    val boxConnected by viewModel.box.connected.collectAsStateWithLifecycle()
+    val boxSending by viewModel.box.sending.collectAsStateWithLifecycle()
+    val boxPaired by viewModel.box.paired.collectAsStateWithLifecycle()
+    if (remote) LaunchedEffect(Unit) { viewModel.box.keepWatching() }
     val unknownCard by viewModel.unknownCard.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val plus by viewModel.plus.collectAsStateWithLifecycle()
@@ -377,7 +391,8 @@ fun PlayerScreen(viewModel: MainViewModel) {
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val noCards = cards.isEmpty()
     // The card picker only offers the cards switched on for it in settings ("Card picker").
-    val pickable = remember(cards) { cards.filter { it.showInPicker } }
+    // (The remote's shelf: every card the box can play, whether or not the child's picker shows it.)
+    val pickable = remember(cards, remote) { cards.filter { if (remote) BoxSend.canSend(it) && BoxSend.uidPattern.matches(it.uid) else it.showInPicker } }
     val haptic = LocalHapticFeedback.current
     val battery = rememberBattery()
     // Settings lock: what to open once the password is right (settings, or the editor for a new card).
@@ -387,9 +402,11 @@ fun PlayerScreen(viewModel: MainViewModel) {
     // Anything starting to play (a picked picture, or a real card tapped meanwhile) closes the picker.
     LaunchedEffect(nowPlaying != null) { if (nowPlaying != null) picking = false }
     val busy by viewModel.busy.collectAsStateWithLifecycle()
-    val volume by viewModel.player.volume.collectAsStateWithLifecycle()
-    val sleepEndsAt by viewModel.player.sleepEndsAt.collectAsStateWithLifecycle()
-    val sleepAtTrackEnd by viewModel.player.sleepAtTrackEnd.collectAsStateWithLifecycle()
+    val phoneVolume by viewModel.player.volume.collectAsStateWithLifecycle()
+    val volume = if (remote) (boxState?.volume ?: 0) to (boxState?.volumeLimit ?: 33) else phoneVolume
+    val phoneSleepEndsAt by viewModel.player.sleepEndsAt.collectAsStateWithLifecycle()
+    val phoneSleepAtTrackEnd by viewModel.player.sleepAtTrackEnd.collectAsStateWithLifecycle()
+    val sleepAtTrackEnd = !remote && phoneSleepAtTrackEnd
 
     // Ticks every 10 s: drives the clock, the sleep countdown and the bedtime check.
     var clockNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -400,6 +417,8 @@ fun PlayerScreen(viewModel: MainViewModel) {
             delay(minOf(10_000L, 60_000L - clockNow % 60_000L + 20L))
         }
     }
+    // (The box counts its sleep timer down in seconds left.)
+    val sleepEndsAt = if (remote) boxState?.sleepSec?.takeIf { it > 0 && boxConnected }?.let { clockNow + it * 1000L } else phoneSleepEndsAt
     val nightLight = remember(settings, clockNow) { Bedtime.nightLightActive(settings) }
     val sleepLabel: String? = when {
         sleepAtTrackEnd -> stringResource(R.string.player_sleep_after_song)
@@ -460,7 +479,7 @@ fun PlayerScreen(viewModel: MainViewModel) {
 
     // Toddler-proof: the back button never leaves the app. It only returns to the home screen when
     // nothing holds the music there (a "keep playing" card, or a card already lifted off).
-    BackHandler { viewModel.playerBack() }
+    BackHandler { if (remote) viewModel.back() else viewModel.playerBack() }
 
     // Night light: dim, warm screen with light text, regardless of the app theme.
     val base = MaterialTheme.colorScheme
@@ -493,7 +512,7 @@ fun PlayerScreen(viewModel: MainViewModel) {
                 gearTaps = settings.gearTaps,
                 // Held as long as the picture is held to stop, so a hand that is only holding the phone doesn't open it.
                 // The picker is part of Plus. Without it the logo just doesn't answer: this is the child's screen.
-                logoHoldMs = if (plus && settings.holdLogoToPick && pickable.isNotEmpty()) gripGuard(settings.gripGuard).holdMs else null,
+                logoHoldMs = if ((remote || (plus && settings.holdLogoToPick)) && pickable.isNotEmpty()) gripGuard(settings.gripGuard).holdMs else null,
                 onLogoHold = {
                     if (settings.zoneHaptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     picking = true
@@ -511,12 +530,27 @@ fun PlayerScreen(viewModel: MainViewModel) {
                 pictureOnly = settings.pictureOnly,
                 scrubEnabled = settings.dragToScrub && !settings.pictureOnly,
                 haptics = settings.zoneHaptics,
-                onSeek = { viewModel.player.seekInTrack(it) },
+                onSeek = { if (remote) viewModel.box.seekTo((it / 1000).toInt()) else viewModel.player.seekInTrack(it) },
                 onZone = { zone ->
                     activeZone = zone
                     zoneTick++
                     if (settings.zoneHaptics) haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                    when (zone) {
+                    if (remote) {
+                        val box = viewModel.box
+                        when (zone) {
+                            Zone.CENTER -> box.playPause()
+                            Zone.TOP -> {
+                                box.setVolume((volume.first + 1).coerceAtMost(volume.second))
+                                volumeTick++
+                            }
+                            Zone.BOTTOM -> {
+                                box.setVolume((volume.first - 1).coerceAtLeast(0))
+                                volumeTick++
+                            }
+                            Zone.LEFT -> box.previous()
+                            Zone.RIGHT -> box.next()
+                        }
+                    } else when (zone) {
                         Zone.CENTER -> viewModel.player.togglePlayPause()
                         Zone.TOP -> {
                             viewModel.player.volumeUp()
@@ -532,9 +566,9 @@ fun PlayerScreen(viewModel: MainViewModel) {
                 },
                 onCenterHold = {
                     if (settings.zoneHaptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    viewModel.player.stop()
+                    if (remote) viewModel.box.stop() else viewModel.player.stop()
                 },
-                onLatest = { viewModel.player.jumpToLatest() }
+                onLatest = { if (!remote) viewModel.player.jumpToLatest() }
             )
         }
 
@@ -563,7 +597,7 @@ fun PlayerScreen(viewModel: MainViewModel) {
                 )
             }
             battery?.takeIf {
-                when (settings.showBattery) {
+                if (remote) false else when (settings.showBattery) {
                     "always" -> true
                     "off" -> false
                     else -> it.charging || it.level <= 20
@@ -571,8 +605,55 @@ fun PlayerScreen(viewModel: MainViewModel) {
             }?.let { BatteryGlyph(it) }
         }
 
+        // The remote: whose screen this is (and whether the box is there), the card shelf, and the way out.
+        if (remote) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .safeTopPadding()
+                    .padding(top = 22.dp, start = 96.dp, end = 96.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = boxPaired?.name ?: stringResource(R.string.settings_section_box_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                val sending = boxSending
+                val status = when {
+                    sending != null -> stringResource(R.string.box_status_sending, sending.cardName, (sending.progress * 100).toInt())
+                    !boxConnected -> stringResource(R.string.box_remote_away)
+                    else -> null
+                }
+                status?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .safeTopPadding()
+                    .padding(12.dp)
+            ) {
+                if (pickable.isNotEmpty()) {
+                    IconButton(onClick = { picking = true }, modifier = Modifier.size(52.dp)) {
+                        Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.box_remote_shelf), tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+                    }
+                }
+                IconButton(onClick = { viewModel.back() }, modifier = Modifier.size(52.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+                }
+            }
+        }
+
         // Grown-up door: tiny faded gear, double tap only. Plain to see until the first card exists.
-        Box(
+        if (!remote) Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .safeTopPadding()
@@ -607,7 +688,7 @@ fun PlayerScreen(viewModel: MainViewModel) {
         }
 
         // Over the home screen and its gear; notices and the "new card" question still show on top.
-        if (picking && current == null) {
+        if (picking && (current == null || remote)) {
             CardPickerScreen(
                 cards = pickable,
                 style = settings.pickerStyle,
@@ -619,7 +700,7 @@ fun PlayerScreen(viewModel: MainViewModel) {
                 // Closed at once: the home screen's spinner shows while the card loads.
                 onPick = {
                     picking = false
-                    viewModel.playNow(it)
+                    if (remote) viewModel.playOnBox(it) else viewModel.playNow(it)
                 },
                 onClose = { picking = false }
             )
@@ -647,10 +728,10 @@ fun PlayerScreen(viewModel: MainViewModel) {
                     )
                 }
             }
-            if (nfc != NfcState.ON) NfcBanner(state = nfc, gearTaps = settings.gearTaps)
+            if (nfc != NfcState.ON && !remote) NfcBanner(state = nfc, gearTaps = settings.gearTaps)
         }
 
-        unknownCard?.let { uid ->
+        unknownCard?.takeIf { !remote }?.let { uid ->
             UnknownCardOverlay(
                 uid = uid,
                 gate = settings.gateUnknownCardSetup,

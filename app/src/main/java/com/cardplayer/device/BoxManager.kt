@@ -295,6 +295,36 @@ class BoxManager(private val app: BoopBoxApp) {
     fun seekBy(seconds: Int) = command("seek") { put("by", seconds) }
     /** Starts a sleep timer of [minutes] on the box (0 = none). */
     fun sleepIn(minutes: Int) = command("sleep") { put("min", minutes) }
+    /** Jumps to [seconds] into the song that is playing. */
+    fun seekTo(seconds: Int) {
+        val now = _state.value ?: return
+        seekBy(seconds - now.positionSec)
+    }
+
+    /**
+     * Starts [card] on the box from the phone, as if it had been put on the box. A card the box has not got is
+     * asked for by the box in the usual way ([onCardAsked]), so it is sent and starts playing as it arrives.
+     */
+    fun playCard(card: Card) {
+        scope.launch {
+            val said = BoxSend.uidPattern.matches(card.uid) && say(buildJsonObject {
+                put("c", "card")
+                put("uid", card.uid)
+            })
+            if (!said) _notices.tryEmit(app.getString(R.string.msg_box_failed, app.getString(R.string.msg_box_not_found)) to true)
+        }
+    }
+
+    /**
+     * Keeps asking the box what it is doing, once a second, for as long as the caller runs it (the remote screen:
+     * by itself the box only says so when something changes, and every few seconds while it plays).
+     */
+    suspend fun keepWatching() {
+        while (true) {
+            if (link.signedIn.value || overWifi != null) say(buildJsonObject { put("c", "state") })
+            delay(1000)
+        }
+    }
 
     /**
      * Gives the box a name of the grown-up's choosing ("" = back to its own, "BoopBox-C7D8"). The box keeps it;

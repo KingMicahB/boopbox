@@ -52,7 +52,7 @@ bool liftUidOk(const char *uid) {
   size_t n = strlen(uid);
   if (n < 1 || n > 20) return false;
   for (size_t i = 0; i < n; i++)
-    if (!isxdigit((unsigned char)uid[i])) return false;
+    if (!isalnum((unsigned char)uid[i])) return false;  // (letters too: a card with no sticker yet is "shelf<number>" in the app)
   return true;
 }
 

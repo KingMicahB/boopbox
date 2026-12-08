@@ -56,8 +56,11 @@ object BoxSend {
         "audio/aac" to "aac", "audio/wav" to "wav", "audio/x-wav" to "wav", "audio/flac" to "flac", "audio/ogg" to "ogg",
         "application/ogg" to "ogg", "audio/opus" to "opus"
     )
-    /** A real NFC card's number, as the box reads it too. */
-    val uidPattern = Regex("[0-9A-F]{8,20}")
+    /**
+     * What the box can keep a card under: a real NFC card's number, as the box reads it too, or the name the app
+     * gives a card that has no sticker yet ("shelf<number>": it can only be started from the phone).
+     */
+    val uidPattern = Regex("[0-9A-Za-z]{4,20}")
 
     /**
      * Makes the box's folder for card [uid] hold exactly [tracks], in order. A file the box already has (same

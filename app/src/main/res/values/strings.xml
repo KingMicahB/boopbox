@@ -651,6 +651,10 @@
     <string name="box_bluetooth_allow">Allow</string>
     <string name="box_paired">Paired with %1$s</string>
     <string name="box_status_connected">Connected</string>
+    <string name="box_remote">Remote</string>
+    <string name="box_remote_note">The player screen, steering the box: the same touches, and the card shelf to start a card on it</string>
+    <string name="box_remote_away">Out of reach, or asleep</string>
+    <string name="box_remote_shelf">Cards to play on the box</string>
     <string name="box_status_away">Out of reach, or asleep (a card or a knob on the box wakes it)</string>
     <string name="box_status_sending">Sending \"%1$s\": %2$d%%</string>
     <string name="box_now_title">Playing on the box</string>

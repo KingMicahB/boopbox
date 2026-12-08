@@ -95,6 +95,12 @@ internal fun BoxPanel(viewModel: MainViewModel) {
             }
             SettingRow(title = status)
             sending?.let { LinearProgressIndicator(progress = { it.progress }, modifier = Modifier.fillMaxWidth()) }
+            // The player screen itself, pointed at the box: the same touches, and the card shelf to start a card there.
+            SettingRow(
+                title = stringResource(R.string.box_remote),
+                note = stringResource(R.string.box_remote_note),
+                onClick = { viewModel.openBoxRemote() }
+            )
             // The box keeps its name itself, so it has to be there to be told a new one.
             SettingRow(
                 title = stringResource(R.string.box_name),

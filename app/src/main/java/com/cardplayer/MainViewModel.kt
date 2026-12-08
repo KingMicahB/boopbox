@@ -39,6 +39,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -49,6 +52,8 @@ sealed class Screen {
     data object Player : Screen()
     data object Settings : Screen()
     data class Editor(val uid: String) : Screen()
+    /** The player screen, steering the speaker box instead of the phone (Settings → Speaker box → Remote). */
+    data object BoxRemote : Screen()
 }
 
 /** State of "write this card's data onto the NFC tag". */
@@ -566,6 +571,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 Screen.Player -> Screen.Player
                 Screen.Settings -> Screen.Player
                 is Screen.Editor -> Screen.Settings
+                Screen.BoxRemote -> Screen.Settings
             }
         )
     }
@@ -682,6 +688,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The BoopBox speaker box this phone is paired with (see [BoxManager]). */
     val box: BoxManager get() = app.box
+
+    fun openBoxRemote() = setScreen(Screen.BoxRemote)
+
+    /** Starts [card] on the speaker box (the remote's card shelf). */
+    fun playOnBox(card: Card) = app.box.playCard(card)
+
+    /** What the box is playing, in the player screen's own terms; null = nothing (or the box is not in reach). */
+    val boxNowPlaying: StateFlow<NowPlaying?> = combine(app.box.state, app.box.connected, app.box.sending, app.cards.cards) { state, connected, sending, cards ->
+        if (state == null || !state.loaded || (!connected && sending == null)) null
+        else {
+            val card = cards.firstOrNull { it.uid.equals(state.playingUid, ignoreCase = true) } ?: Card(uid = state.playingUid)
+            val title = card.playlist.getOrNull(state.index)?.title?.takeIf { it.isNotBlank() }
+                ?: card.chapters.getOrNull(state.index)?.title?.takeIf { it.isNotBlank() && state.count == card.chapters.size }
+                ?: card.displayName(app)
+            NowPlaying(
+                card = card,
+                title = title,
+                artworkUrl = null,
+                isExternal = false,
+                isPlaying = !state.paused,
+                isLoading = state.waiting,
+                positionMs = state.positionSec * 1000L,
+                durationMs = state.durationSec * 1000L,
+                trackSeed = "${card.uid}#${state.index}",
+                trackIndex = state.index,
+                trackCount = state.count.coerceAtLeast(1)
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /** Copies [card]'s songs to the paired speaker box now (the box also asks for a card by itself when it is tapped on it). */
     fun sendToBox(card: Card) {

@@ -20,6 +20,7 @@
 //   {"c":"state"}                                       -> {"e":"state",...}
 //   {"c":"play"} {"c":"pause"} {"c":"next"} {"c":"prev"} {"c":"stop"}
 //   {"c":"vol","v":12}   {"c":"seek","by":-10}   {"c":"sleep","min":20}   (0 = no sleep timer)
+//   {"c":"card","uid":"04A1B2C3"}                       play that card, as if it had been put on the box
 //   {"c":"wifi","on":1}                                 -> {"e":"wifi","on":1,"home":0,"ssid":..,"ip":..}: the hotspot
 //   {"c":"wifi","on":1,"home":1,"phone":"192.168.1.23","port":8123,"key":"<32 hex>"}
 //                                                       -> {"e":"wifi","on":1,"home":1,..}: the box joins a network it
@@ -272,6 +273,17 @@ void linkHandle(const String &m) {
   } else if (c == "stop") {
     playerStop();
     linkReply(m, true, "");
+  } else if (c == "card") {
+    // The phone starts a card, as if it had been put on the box (and with nothing to lift: it
+    // plays until something else stops it). A card the box has not got is asked for as always.
+    String uid = jsonStr(m, "uid");
+    if (!liftUidOk(uid.c_str())) {
+      linkReply(m, false, "no such card");
+    } else {
+      linkReply(m, true, "");
+      playerCardOn(uid.c_str());
+      linkSendState();
+    }
   } else if (c == "vol") {
     setVolume((int)jsonNum(m, "v", settings.volume));
     linkReply(m, true, "");

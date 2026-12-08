@@ -674,6 +674,10 @@
     <string name="box_bluetooth_allow">אישור</string>
     <string name="box_paired">צומד ל-%1$s</string>
     <string name="box_status_connected">מחוברת</string>
+    <string name="box_remote">שלט</string>
+    <string name="box_remote_note">מסך הנגן, ששולט בקופסה: אותן נגיעות, ומדף הכרטיסים כדי להפעיל כרטיס בקופסה</string>
+    <string name="box_remote_away">מחוץ לטווח, או ישנה</string>
+    <string name="box_remote_shelf">כרטיסים להפעלה בקופסה</string>
     <string name="box_status_away">מחוץ לטווח, או ישנה (כרטיס או כפתור בקופסה מעירים אותה)</string>
     <string name="box_status_sending">שולח את \"%1$s\": &#x200E;%2$d%%</string>
     <string name="box_now_title">מתנגן בקופסה</string>

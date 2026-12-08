@@ -150,6 +150,8 @@ fun AppRoot(
             Screen.Settings -> saveable.SaveableStateProvider("settings") { SettingsScreen(viewModel) }
             // Keyed so editing a different card (e.g. after a move) starts the editor's state afresh.
             is Screen.Editor -> key(s.uid) { CardEditorScreen(viewModel, s.uid) }
+            // The same player screen, with every touch going to the speaker box.
+            Screen.BoxRemote -> PlayerScreen(viewModel, remote = true)
         }
 
         running?.let { r ->
