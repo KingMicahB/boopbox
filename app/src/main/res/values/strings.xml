@@ -657,6 +657,12 @@
     <string name="box_power_nap">Sleeps after</string>
     <string name="box_power_off">Deeper sleep after</string>
     <string name="box_power_never">Never</string>
+    <string name="box_lift_title">Cards on the box</string>
+    <string name="box_lift_row">When a card is taken off the box</string>
+    <string name="box_lift_note">After the usual time to put it back</string>
+    <string name="box_lift_pause">Pause</string>
+    <string name="box_lift_stop">Stop</string>
+    <string name="box_lift_phone">Same as on the phone</string>
     <string name="box_cards_title">On the box</string>
     <string name="box_cards_count">%1$d card(s)</string>
     <string name="box_cards_free">%1$s free</string>

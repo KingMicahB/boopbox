@@ -680,6 +680,12 @@
     <string name="box_power_nap">נרדמת אחרי</string>
     <string name="box_power_off">שינה עמוקה אחרי</string>
     <string name="box_power_never">אף פעם</string>
+    <string name="box_lift_title">כרטיסים על הקופסה</string>
+    <string name="box_lift_row">כשמרימים כרטיס מהקופסה</string>
+    <string name="box_lift_note">אחרי הזמן הרגיל להחזיר אותו</string>
+    <string name="box_lift_pause">השהיה</string>
+    <string name="box_lift_stop">עצירה</string>
+    <string name="box_lift_phone">כמו בטלפון</string>
     <string name="box_cards_title">בקופסה</string>
     <string name="box_cards_count">%1$d כרטיסים</string>
     <string name="box_cards_free">%1$s פנויים</string>

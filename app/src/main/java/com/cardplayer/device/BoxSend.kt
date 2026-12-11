@@ -126,17 +126,20 @@ object BoxSend {
     fun fileNames(tracks: List<Track>): List<String> = tracks.mapIndexed { i, t -> "%03d.%s".format(java.util.Locale.ROOT, i + 1, t.extension) }
 
     /**
-     * What lifting [card] off the box does, in the box's words (link.h, `{"c":"lift"}`): the same choice as for
-     * lifting it off the phone (the card's own, else the app's default, or the "for all cards" override), with
-     * the same time to put it back.
+     * What lifting [card] off the box does, in the box's words (link.h, `{"c":"lift"}`): the box's own rule
+     * ([AppSettings.boxCardRemoved]), or with "phone" the same choice as for lifting it off the phone (the card's
+     * own, else the app's default, or the "for all cards" override). The time to put it back is the phone's.
      */
     fun liftCommand(card: Card, settings: AppSettings): JsonObject = buildJsonObject {
         put("c", "lift")
         put("uid", card.uid)
-        put("mode", when (card.removedMode(settings)) {
-            "stop" -> "stop"
-            "pause" -> "pause"
-            else -> "keep"
+        put("mode", when (settings.boxCardRemoved) {
+            "pause", "stop" -> settings.boxCardRemoved  // the box's own rule, the same for every card
+            else -> when (card.removedMode(settings)) {
+                "stop" -> "stop"
+                "pause" -> "pause"
+                else -> "keep"
+            }
         })
         put("grace", settings.cardRemovedGraceSeconds.coerceIn(0, 30))
         // Put on again later: carries on where it was, or starts over (the card's "continue" choice).

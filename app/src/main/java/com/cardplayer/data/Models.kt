@@ -270,6 +270,12 @@ data class AppSettings(
     val carIgnoreCardLift: Boolean = true,
     /** Seconds to put the card back before the removal action happens. */
     val cardRemovedGraceSeconds: Int = 3,
+    /**
+     * A card taken off the speaker box: "pause", "stop", or "phone" (whatever lifting that card off the phone does,
+     * which for a card that is only tapped on the phone is nothing). On the box a card lies on the reader for as
+     * long as it plays, so taking it away means something there even when it does not on the phone.
+     */
+    val boxCardRemoved: String = "pause",
     /** Tint the whole screen for a moment on every zone tap. */
     val zoneFlash: Boolean = true,
     /** A little vibration on every zone tap, on hold-to-stop and when the gear opens. */

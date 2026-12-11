@@ -346,6 +346,21 @@ internal fun BoxPanel(viewModel: MainViewModel) {
         }
 
         // When the box sleeps to save its battery. The box keeps these, so it has to be there to change them.
+        // What taking a card off the box does. The phone's own choice is per card, and for a card that is only
+        // tapped on the phone it is "nothing": on the box, where the card lies on the reader, that surprises.
+        SettingsGroup(stringResource(R.string.box_lift_title)) {
+            SettingRow(title = stringResource(R.string.box_lift_row), note = stringResource(R.string.box_lift_note)) {
+                ValueMenu(
+                    listOf(
+                        "pause" to stringResource(R.string.box_lift_pause),
+                        "stop" to stringResource(R.string.box_lift_stop),
+                        "phone" to stringResource(R.string.box_lift_phone)
+                    ),
+                    appSettings.boxCardRemoved
+                ) { choice -> viewModel.updateSettings { it.copy(boxCardRemoved = choice) } }
+            }
+        }
+
         val power by box.power.collectAsStateWithLifecycle()
         power?.let { p ->
             SettingsGroup(stringResource(R.string.box_power_title), info = stringResource(R.string.box_power_info)) {
