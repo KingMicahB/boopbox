@@ -196,6 +196,20 @@ class BoxManager(private val app: BoopBoxApp) {
         if (started) return
         started = true
         store.box.value?.let { link.open(it) }
+        // Bluetooth was off when the app started (or is switched off and on again): there was nothing to open
+        // then, so look for the box the moment Bluetooth comes on.
+        try {
+            app.registerReceiver(object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                    val state = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1)
+                    if (state != android.bluetooth.BluetoothAdapter.STATE_ON) return
+                    BoxLog.note(TAG, "Bluetooth has come on: looking for the box")
+                    store.box.value?.let { link.open(it, now = true) }
+                }
+            }, android.content.IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED))
+        } catch (e: Exception) {
+            BoxLog.trouble(TAG, "could not listen for Bluetooth coming on", e)
+        }
         scope.launch {
             app.settings.settings.map(::boxSettings).distinctUntilChanged().collect { if (link.signedIn.value) say(it) }
         }
