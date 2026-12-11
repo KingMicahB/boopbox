@@ -178,6 +178,10 @@ class BoxManager(private val app: BoopBoxApp) {
     /** When the box goes to sleep, as it last said (null = it has not said yet). */
     val power: StateFlow<BoxPower?> = _power.asStateFlow()
 
+    private val _wifiStep = MutableStateFlow<Int?>(null)
+    /** What the switch to Wi-Fi for a card that is being sent is doing just now, as a string to show (null = no card is being sent). */
+    val wifiStep: StateFlow<Int?> = _wifiStep.asStateFlow()
+
     private val _knobs = MutableStateFlow<BoxKnobs?>(null)
     /** How the box reads its knobs, as it last said (null = it has not said yet, or its firmware is older). */
     val knobs: StateFlow<BoxKnobs?> = _knobs.asStateFlow()
@@ -563,7 +567,10 @@ class BoxManager(private val app: BoopBoxApp) {
         val box = store.box.value ?: throw IllegalStateException(app.getString(R.string.msg_box_not_paired))
         if (!BoxSend.uidPattern.matches(card.uid)) throw IllegalStateException(app.getString(R.string.msg_box_not_nfc))
         val name = card.displayName(app)
-        fun mark(what: String) = BoxLog.note(TAG, "send ${card.uid}: $what (${SystemClock.elapsedRealtime() - askedAt} ms)")
+        fun mark(what: String, step: Int? = null) {
+            BoxLog.note(TAG, "send ${card.uid}: $what (${SystemClock.elapsedRealtime() - askedAt} ms)")
+            if (step != null) _wifiStep.value = step
+        }
         _sending.value = BoxSending(name, 0f)
         var poll: Job? = null
         var server: BoxMediaServer? = null
@@ -585,7 +592,7 @@ class BoxManager(private val app: BoopBoxApp) {
             val names = BoxSend.fileNames(tracks)
             val files = names.zip(tracks).toMap()
             val key = ByteArray(16).also { SecureRandom().nextBytes(it) }.let(PairedBox::toHex)
-            mark("songs known, asking the box for Wi-Fi")
+            mark("songs known, asking the box for Wi-Fi", R.string.box_step_asking)
 
             // First choice: the Wi-Fi the phone is on anyway, if the box knows it. The phone stays where it is.
             var client: BoxClient? = null
@@ -594,7 +601,7 @@ class BoxManager(private val app: BoopBoxApp) {
             var joined: android.net.Network? = null  // already on the box's hotspot (the home Wi-Fi fell through to it)
             val homeHandle = home?.first?.networkHandle
             if (home != null && _networks.value.isNotEmpty() && homeHandle == homeNoUseOn) {
-                mark("the box knows no network here (found out last time): straight to its hotspot")
+                mark("the box knows no network here (found out last time): straight to its hotspot", R.string.box_step_straight)
             } else if (home != null && _networks.value.isNotEmpty()) {
                 val s = withContext(Dispatchers.IO) { BoxMediaServer(home.second, files, key) }
                 server = s
@@ -636,7 +643,7 @@ class BoxManager(private val app: BoopBoxApp) {
                         }
                         if (waited > HOME_WAIT_MS + (if (falls) 30_000 else 0)) break
                         if (falls && j == null && waited >= lookAfter) {
-                            mark("no call from the box yet: looking for its hotspot as well")
+                            mark("no call from the box yet: looking for its hotspot as well", R.string.box_step_both)
                             joining = scope.async { wifi.join(box) }
                         }
                         delay(100)
@@ -645,19 +652,19 @@ class BoxManager(private val app: BoopBoxApp) {
                         joining?.cancel()
                         if (joining != null) wifi.leave()
                         homeWorkedOn = homeHandle
-                        mark("the box is on the home Wi-Fi at ${boxAddress.hostAddress}")
+                        mark("the box is on the home Wi-Fi at ${boxAddress.hostAddress}", R.string.box_step_home)
                         client = BoxClient(home.first.socketFactory, boxAddress, key = key)
                     } else {
                         s.stop()
                         server = null
                         if (homeWorkedOn == homeHandle) homeWorkedOn = null
                         if (joined != null) {
-                            mark("the home Wi-Fi did not work, on the box's hotspot instead")
+                            mark("the home Wi-Fi did not work, on the box's hotspot instead", R.string.box_step_hotspot_after_home)
                         } else if (back) {
                             // The box went back to Bluetooth by itself and says why (onEvent, "wififail").
                             joining?.cancel()
                             if (joining != null) wifi.leave()
-                            mark("the home Wi-Fi did not work, the box is back on Bluetooth")
+                            mark("the home Wi-Fi did not work, the box is back on Bluetooth", R.string.box_step_back)
                         } else {
                             joining?.cancel()
                             throw IllegalStateException(app.getString(if (falls) R.string.msg_box_no_wifi else R.string.msg_box_not_found))
@@ -683,10 +690,10 @@ class BoxManager(private val app: BoopBoxApp) {
                     // air costs dear: Android looks once, finds nothing, and only looks again many seconds later.
                     withTimeoutOrNull(3000) { while (link.signedIn.value) delay(50) }
                     delay(HOTSPOT_START_MS)
-                    mark("asking Android for the box's hotspot")
+                    mark("asking Android for the box's hotspot", R.string.box_step_joining)
                     wifi.join(box) ?: throw IllegalStateException(app.getString(R.string.msg_box_no_wifi))
                 }
-                mark("on the box's hotspot")
+                mark("on the box's hotspot", R.string.box_step_hotspot)
                 client = BoxClient(network.socketFactory, InetAddress.getByName(HOTSPOT_ADDRESS))
                 server = wifi.addressOn(network)?.let { withContext(Dispatchers.IO) { BoxMediaServer(it, files, key) } }
             }
@@ -724,7 +731,7 @@ class BoxManager(private val app: BoopBoxApp) {
                 }
                 // (After the files: sending clears the card's folder of everything else.)
                 over.command(BoxSend.liftCommand(card, app.settings.settings.value).toString())
-                mark("all copied")
+                mark("all copied", R.string.box_step_done)
                 val key = keyOf(card, tracks)
                 val placeMarks = BoxPlace.marks(tracks)
                 // (Its files are new: whatever place the box kept for it is gone, and the phone's is the one to go by.)
@@ -759,6 +766,7 @@ class BoxManager(private val app: BoopBoxApp) {
             overWifi = null
             wifi.leave()
             _sending.value = null
+            _wifiStep.value = null
             BoxShrink.stop()  // (pieces of a book being made smaller ahead of time: no more of them)
             File(app.cacheDir, "box-out").deleteRecursively()
         }

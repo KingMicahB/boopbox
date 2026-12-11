@@ -138,7 +138,10 @@ internal fun BoxPanel(viewModel: MainViewModel) {
                     signalWord(it.dbm), it.dbm
                 )
             } ?: stringResource(R.string.box_signal_wifi_none)
-            SettingRow(title = stringResource(R.string.box_signal_title), note = bluetoothLine + "\n" + wifiLine)
+            // While a card is being sent: where the switch to Wi-Fi has got to.
+            val wifiStep by box.wifiStep.collectAsStateWithLifecycle()
+            val stepLine = wifiStep?.let { "\n" + stringResource(it) }.orEmpty()
+            SettingRow(title = stringResource(R.string.box_signal_title), note = bluetoothLine + "\n" + wifiLine + stepLine)
             // The player screen itself, pointed at the box: the same touches, and the card shelf to start a card there.
             SettingRow(
                 title = stringResource(R.string.box_remote),

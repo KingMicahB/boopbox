@@ -754,6 +754,15 @@
     <string name="box_signal_hotspot">Box hotspot: %1$s (%2$d dBm)</string>
     <string name="box_signal_hotspot_last">Box hotspot, last time: %1$s (%2$d dBm)</string>
     <string name="box_signal_wifi_none">Wi-Fi: only on while a card is being sent</string>
+    <string name="box_step_asking">Now: asked the box to switch on Wi-Fi, waiting for it on the home network…</string>
+    <string name="box_step_straight">Now: the box hears no known network here, joining its hotspot…</string>
+    <string name="box_step_both">Now: no word from the box on the home network yet, also looking for its hotspot…</string>
+    <string name="box_step_home">Now: connected over the home Wi-Fi, copying</string>
+    <string name="box_step_hotspot_after_home">Now: the home Wi-Fi did not work, connected over the box hotspot, copying</string>
+    <string name="box_step_back">Now: the home Wi-Fi did not work and the box went back to Bluetooth, trying its hotspot…</string>
+    <string name="box_step_joining">Now: joining the box hotspot…</string>
+    <string name="box_step_hotspot">Now: connected over the box hotspot, copying</string>
+    <string name="box_step_done">Now: all copied, going back to Bluetooth</string>
     <string name="box_signal_strong">strong</string>
     <string name="box_signal_fair">fair</string>
     <string name="box_signal_weak">weak</string>

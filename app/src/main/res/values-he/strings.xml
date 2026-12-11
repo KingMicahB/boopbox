@@ -777,6 +777,15 @@
     <string name="box_signal_hotspot">הרשת של הקופסה: %1$s (%2$d dBm)</string>
     <string name="box_signal_hotspot_last">הרשת של הקופסה, בפעם האחרונה: %1$s (%2$d dBm)</string>
     <string name="box_signal_wifi_none">Wi-Fi: פועל רק בזמן שליחת כרטיס</string>
+    <string name="box_step_asking">עכשיו: הקופסה התבקשה להדליק Wi-Fi, מחכים לה ברשת הביתית…</string>
+    <string name="box_step_straight">עכשיו: הקופסה לא שומעת כאן רשת מוכרת, מתחברים לנקודה החמה שלה…</string>
+    <string name="box_step_both">עכשיו: עוד אין סימן מהקופסה ברשת הביתית, מחפשים גם את הנקודה החמה שלה…</string>
+    <string name="box_step_home">עכשיו: מחוברים דרך ה-Wi-Fi הביתי, מעתיקים</string>
+    <string name="box_step_hotspot_after_home">עכשיו: ה-Wi-Fi הביתי לא עבד, מחוברים דרך הנקודה החמה של הקופסה, מעתיקים</string>
+    <string name="box_step_back">עכשיו: ה-Wi-Fi הביתי לא עבד והקופסה חזרה ל-Bluetooth, מנסים את הנקודה החמה שלה…</string>
+    <string name="box_step_joining">עכשיו: מתחברים לנקודה החמה של הקופסה…</string>
+    <string name="box_step_hotspot">עכשיו: מחוברים דרך הנקודה החמה של הקופסה, מעתיקים</string>
+    <string name="box_step_done">עכשיו: הכול הועתק, חוזרים ל-Bluetooth</string>
     <string name="box_signal_strong">חזק</string>
     <string name="box_signal_fair">בינוני</string>
     <string name="box_signal_weak">חלש</string>
