@@ -695,23 +695,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun playOnBox(card: Card) = app.box.playCard(card)
 
     /** What the box is playing, in the player screen's own terms; null = nothing (or the box is not in reach). */
-    val boxNowPlaying: StateFlow<NowPlaying?> = combine(app.box.state, app.box.connected, app.box.sending, app.cards.cards) { state, connected, sending, cards ->
+    val boxNowPlaying: StateFlow<NowPlaying?> = combine(app.box.state, app.box.connected, app.box.sending, app.cards.cards, app.box.books) { state, connected, sending, cards, books ->
         if (state == null || !state.loaded || (!connected && sending == null)) null
         else {
             val card = cards.firstOrNull { it.uid.equals(state.playingUid, ignoreCase = true) } ?: Card(uid = state.playingUid)
+            val chapter = card.chapters.getOrNull(state.index)?.takeIf { state.count == card.chapters.size }
             val title = card.playlist.getOrNull(state.index)?.title?.takeIf { it.isNotBlank() }
-                ?: card.chapters.getOrNull(state.index)?.title?.takeIf { it.isNotBlank() && state.count == card.chapters.size }
+                ?: chapter?.title?.takeIf { it.isNotBlank() }
                 ?: card.displayName(app)
+            // The song's own picture, as on the phone: by the name the card keeps it under (a playlist's song by
+            // its file, a chapter by where it starts; for a folder, the file the box's song was made from).
+            val mark = books.marks.entries.firstOrNull { it.key.equals(card.uid, ignoreCase = true) }?.value?.getOrNull(state.index)
+            val artKey = card.playlist.getOrNull(state.index)?.uri
+                ?: chapter?.artKey
+                ?: mark?.let { m -> m.mediaId.takeIf { it in card.trackArt } ?: "ch:${m.startMs}".takeIf { it in card.trackArt } }
             NowPlaying(
                 card = card,
                 title = title,
-                artworkUrl = null,
+                artworkUrl = artKey?.let { card.trackArt[it] } ?: card.artworkUrl.takeIf { card.audiobook },
                 isExternal = false,
                 isPlaying = !state.paused,
                 isLoading = state.waiting,
                 positionMs = state.positionSec * 1000L,
                 durationMs = state.durationSec * 1000L,
-                trackSeed = "${card.uid}#${state.index}",
+                trackSeed = if (artKey != null) card.uid + artKey else "${card.uid}#${state.index}",
                 trackIndex = state.index,
                 trackCount = state.count.coerceAtLeast(1)
             )
