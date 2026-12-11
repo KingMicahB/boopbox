@@ -96,6 +96,53 @@ KnobDid knobRead(KnobUse &use, int32_t turns, int per, uint32_t burstMs, bool qu
   return did;
 }
 
+// A short tone, so that a turn is heard to have been taken (settings.knobBeep). It is mixed into
+// the sound on its way out (headphones.h shows every block to beepMix), so it sounds over the song
+// without stopping it. With nothing sounding there is nothing to mix it into: it waits a moment
+// for the song that the turn starts, and is forgotten after that.
+volatile int beepHz = 0, beepForMs = 0;
+volatile uint32_t beepAskedMs = 0;
+volatile bool beepFresh = false;
+
+void knobBeep(int hz, int ms) {
+  if (!settings.knobBeep) return;
+  beepHz = hz;
+  beepForMs = ms;
+  beepAskedMs = millis();
+  beepFresh = true;
+}
+
+// `words` numbers, left and right in turn, each a sample in the upper half of a 32-bit number.
+void beepMix(int32_t *block, int words) {
+  static int left = 0, total = 0;
+  static float phase = 0, step = 0, rate = 44100;
+  if (beepFresh) {
+    beepFresh = false;
+    if (millis() - beepAskedMs < 2500) {
+      rate = audio.getSampleRate();
+      if (rate < 8000 || rate > 96000) rate = 44100;
+      total = left = (int)(rate * beepForMs / 1000);
+      step = 2 * PI * beepHz / rate;
+      phase = 0;
+    }
+  }
+  if (left <= 0) return;
+  // As loud as the volume is set, the way the ear hears it, and never nothing unless the volume is.
+  int v = settings.volume > 33 ? 33 : settings.volume;
+  float loud = v ? 1200 + 7000.0f * v * v / (33 * 33) : 0;
+  for (int i = 0; i + 1 < words && left > 0; i += 2, left--) {
+    int done = total - left;
+    float fade = min(1.0f, min(done / (rate * 0.004f), left / (rate * 0.012f)));
+    int32_t tone = (int32_t)(sinf(phase) * loud * fade);
+    phase += step;
+    if (phase > 2 * PI) phase -= 2 * PI;
+    for (int c = 0; c < 2; c++) {
+      int32_t sample = (block[i + c] >> 16) + tone;
+      block[i + c] = constrain(sample, -32768, 32767) * 65536;
+    }
+  }
+}
+
 const int KNOB_SCRUB_SEC = 10;  // a slow click of the song knob, when a quick turn is the next song
 
 // Acts on the clicks. Called by the player task (which has the stack for starting a song) about
@@ -110,6 +157,7 @@ void serviceKnobs() {
   }
   if (v.flick) {
     Serial.println(v.flick > 0 ? "knob: quick turn up, play" : "knob: quick turn down, pause");
+    if (v.flick > 0) knobBeep(880, 70);
     if (v.flick > 0) playerResume();
     else playerPause();
   }
@@ -117,10 +165,12 @@ void serviceKnobs() {
   if (s.flick) s.steps = s.flick;  // (what a slow click moved within the song does not matter any more)
   if (s.steps && settings.knobSongQuick && settings.knobSongBurstMs && !s.flick) {
     Serial.printf("knob: %d s %s in the song\n", abs(s.steps) * KNOB_SCRUB_SEC, s.steps > 0 ? "on" : "back");
+    knobBeep(1320, 35);
     playerSeekBy(s.steps * KNOB_SCRUB_SEC);
   } else if (s.steps) {
     // One song per look, however many steps came in.
     Serial.println(s.steps > 0 ? "knob: next song" : "knob: back");
+    knobBeep(s.steps > 0 ? 988 : 659, 80);
     playerSkip(s.steps > 0 ? 1 : -1);
   }
 }

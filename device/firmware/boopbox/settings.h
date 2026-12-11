@@ -26,6 +26,7 @@ struct Settings {
   // song knob it is the next or the last song, and a slow turn moves within the song.
   bool knobVolQuick = false;
   bool knobSongQuick = false;
+  bool knobBeep = false;  // a short tone over the song when the song knob, or a quick turn, has been taken
   // The box's secret. A phone gets it when it is tapped on the reader, and proves it knows it
   // every time it connects over Bluetooth. The hotspot's password is made from it too.
   uint8_t secret[16] = {0};
@@ -119,6 +120,7 @@ void settingsLoad() {
   settings.knobSongBurstMs = min((int)prefs.getUShort("songBurst", settings.knobSongBurstMs), 2000);
   settings.knobVolQuick = prefs.getBool("volQuick", settings.knobVolQuick);
   settings.knobSongQuick = prefs.getBool("songQuick", settings.knobSongQuick);
+  settings.knobBeep = prefs.getBool("knobBeep", settings.knobBeep);
   settings.paired = prefs.getBool("paired", false);
   if (prefs.isKey("name")) prefs.getString("name", settings.name, sizeof settings.name);
   settings.haveSecret = prefs.getBytes("secret", settings.secret, sizeof settings.secret) == sizeof settings.secret;
@@ -145,6 +147,7 @@ void settingsSave() {
   prefs.putUShort("songBurst", settings.knobSongBurstMs);
   prefs.putBool("volQuick", settings.knobVolQuick);
   prefs.putBool("songQuick", settings.knobSongQuick);
+  prefs.putBool("knobBeep", settings.knobBeep);
   prefs.putBool("paired", settings.paired);
   prefs.putString("name", settings.name);
   settingsDirtyMs = 0;

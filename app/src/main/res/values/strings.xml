@@ -669,6 +669,9 @@
     <string name="box_knobs_volume_one">Is one step</string>
     <string name="box_knobs_volume_own">Pauses (down) or plays (up)</string>
     <string name="box_knobs_volume_burst">Volume knob: quick means</string>
+    <string name="box_knobs_beep">A beep when a turn is taken</string>
+    <string name="box_knobs_beep_on">On</string>
+    <string name="box_knobs_beep_off">Off</string>
     <string name="box_knobs_every_click">1 click</string>
     <string name="box_knobs_clicks">%1$d clicks</string>
     <string name="box_knobs_burst_off">Same as a slow one</string>

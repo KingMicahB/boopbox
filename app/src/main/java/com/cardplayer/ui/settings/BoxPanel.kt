@@ -403,6 +403,11 @@ internal fun BoxPanel(viewModel: MainViewModel) {
                     k.copy(volumeBurstMs = burstFor(it, k.volumeBurstMs), volumeQuick = it == 2)
                 }
                 if (k.volumeBurstMs > 0) row(R.string.box_knobs_volume_burst, bursts(k.volumeBurstMs), k.volumeBurstMs) { k.copy(volumeBurstMs = it) }
+                row(
+                    R.string.box_knobs_beep,
+                    listOf(0 to stringResource(R.string.box_knobs_beep_off), 1 to stringResource(R.string.box_knobs_beep_on)),
+                    if (k.beep) 1 else 0
+                ) { k.copy(beep = it == 1) }
             }
         }
 

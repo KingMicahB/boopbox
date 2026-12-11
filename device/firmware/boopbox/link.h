@@ -18,7 +18,7 @@
 //             "napAfter":1,"deepAfter":5,"offDeep":0,"napLook":500,"offLook":2000,"name":"Kids' room"}   any of these
 //                                                       ("name":"" = no name; the power ones: power.h)
 //             also "volPer":1,"volBurst":0,"songPer":1,"songBurst":300,"volQuick":0,"songQuick":0: how the
-//             knobs are read (knobs.h)
+//             knobs are read (knobs.h); "beep":1 = a short tone when a turn has been taken
 //   {"c":"state"}                                       -> {"e":"state",...}
 //   {"c":"play"} {"c":"pause"} {"c":"next"} {"c":"prev"} {"c":"stop"}
 //   {"c":"vol","v":12}   {"c":"seek","by":-10}   {"c":"sleep","min":20}   (0 = no sleep timer)
@@ -181,7 +181,7 @@ String settingsJsonRest() {
   return String("{\"e\":\"settings\",\"maxVol\":") + settings.maxVolume + ",\"bedOn\":" + (settings.bedOn ? 1 : 0) +
          ",\"bedStart\":" + settings.bedStart + ",\"bedEnd\":" + settings.bedEnd + ",\"bedVol\":" + settings.bedVolume +
          ",\"bedSleep\":" + settings.bedSleepMin + ",\"napAfter\":" + settings.napAfterMin + ",\"deepAfter\":" +
-         settings.deepAfterMin + ",\"offDeep\":" + (settings.offDeep ? 1 : 0) + ",\"napLook\":" + settings.napLookMs + ",\"offLook\":" + settings.offLookMs + ",\"volPer\":" + settings.knobVolPer + ",\"volBurst\":" + settings.knobVolBurstMs + ",\"songPer\":" + settings.knobSongPer + ",\"songBurst\":" + settings.knobSongBurstMs + ",\"volQuick\":" + (settings.knobVolQuick ? 1 : 0) + ",\"songQuick\":" + (settings.knobSongQuick ? 1 : 0) + ",\"name\":\"" + jsonEscape(settings.name) + "\",\"clock\":" + (clockKnown ? minutesNow() : -1) + ",\"sdFreeMB\":" + String(sdFreeMb) + "}";
+         settings.deepAfterMin + ",\"offDeep\":" + (settings.offDeep ? 1 : 0) + ",\"napLook\":" + settings.napLookMs + ",\"offLook\":" + settings.offLookMs + ",\"volPer\":" + settings.knobVolPer + ",\"volBurst\":" + settings.knobVolBurstMs + ",\"songPer\":" + settings.knobSongPer + ",\"songBurst\":" + settings.knobSongBurstMs + ",\"volQuick\":" + (settings.knobVolQuick ? 1 : 0) + ",\"songQuick\":" + (settings.knobSongQuick ? 1 : 0) + ",\"beep\":" + (settings.knobBeep ? 1 : 0) + ",\"name\":\"" + jsonEscape(settings.name) + "\",\"clock\":" + (clockKnown ? minutesNow() : -1) + ",\"sdFreeMB\":" + String(sdFreeMb) + "}";
 }
 
 // ---------------------------------------------------------------- what the phone says
@@ -262,6 +262,7 @@ void linkHandle(const String &m) {
     settings.knobSongBurstMs = constrain(jsonNum(m, "songBurst", settings.knobSongBurstMs), 0, 2000);
     settings.knobVolQuick = jsonNum(m, "volQuick", settings.knobVolQuick) != 0;
     settings.knobSongQuick = jsonNum(m, "songQuick", settings.knobSongQuick) != 0;
+    settings.knobBeep = jsonNum(m, "beep", settings.knobBeep) != 0;
     long offLook = jsonNum(m, "offLook", settings.offLookMs);
     settings.offLookMs = offLook <= 0 ? 0 : constrain(offLook, 500, 10000);
     if (jsonHas(m, "name")) {

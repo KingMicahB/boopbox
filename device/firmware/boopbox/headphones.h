@@ -147,6 +147,7 @@ int32_t headphoneWants(uint8_t *buf, int32_t len) {
 // The sound library shows every block here on its way to the sound chip: `words` numbers, left
 // and right in turn, each a sample in the upper half of a 32-bit number.
 void audio_process_i2s(int32_t *block, int16_t words, bool *) {
+  beepMix(block, words);
   if (!headphonesPlaying || !headphoneLine) return;
   static uint32_t place = 0;  // where the next outgoing sample lies between the last incoming pair and this one, in 65536ths
   static int16_t lastL = 0, lastR = 0;

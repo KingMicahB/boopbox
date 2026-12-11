@@ -92,7 +92,9 @@ data class BoxKnobs(
     val songPer: Int,
     val songBurstMs: Int,
     val volumeQuick: Boolean = false,
-    val songQuick: Boolean = false
+    val songQuick: Boolean = false,
+    /** A short tone over the song when the song knob, or a quick turn, has been taken. */
+    val beep: Boolean = false
 )
 
 /** A card on its way to the box. */
@@ -197,6 +199,7 @@ class BoxManager(private val app: BoopBoxApp) {
                 put("songBurst", knobs.songBurstMs)
                 put("volQuick", if (knobs.volumeQuick) 1 else 0)
                 put("songQuick", if (knobs.songQuick) 1 else 0)
+                put("beep", if (knobs.beep) 1 else 0)
             }) && say(buildJsonObject { put("c", "get") })
             if (sent) _knobs.value = knobs
             else _notices.tryEmit(app.getString(R.string.msg_box_failed, app.getString(R.string.msg_box_not_found)) to true)
@@ -355,7 +358,7 @@ class BoxManager(private val app: BoopBoxApp) {
                 if (nap != null && off != null) _power.value = BoxPower(nap, off)
                 val volPer = event.int("volPer")
                 val songPer = event.int("songPer")
-                if (volPer != null && songPer != null) _knobs.value = BoxKnobs(volPer, event.int("volBurst") ?: 0, songPer, event.int("songBurst") ?: 0, event.int("volQuick") == 1, event.int("songQuick") == 1)
+                if (volPer != null && songPer != null) _knobs.value = BoxKnobs(volPer, event.int("volBurst") ?: 0, songPer, event.int("songBurst") ?: 0, event.int("volQuick") == 1, event.int("songQuick") == 1, event.int("beep") == 1)
                 event["nets"]?.let { nets -> _networks.value = try { nets.jsonArray.map { it.jsonPrimitive.content } } catch (_: Exception) { emptyList() } }
             }
             "nets" -> {

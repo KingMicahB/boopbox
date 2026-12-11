@@ -692,6 +692,9 @@
     <string name="box_knobs_volume_one">הוא צעד אחד</string>
     <string name="box_knobs_volume_own">משהה (למטה) או מנגן (למעלה)</string>
     <string name="box_knobs_volume_burst">כפתור העוצמה: מהיר פירושו</string>
+    <string name="box_knobs_beep">צפצוף כשסיבוב נקלט</string>
+    <string name="box_knobs_beep_on">פועל</string>
+    <string name="box_knobs_beep_off">כבוי</string>
     <string name="box_knobs_every_click">קליק אחד</string>
     <string name="box_knobs_clicks">%1$d קליקים</string>
     <string name="box_knobs_burst_off">כמו סיבוב איטי</string>
