@@ -173,7 +173,20 @@ object BoxSend {
             SourceType.PLAYLIST -> card.playlist.map { it.uri to it.title }
             else -> emptyList()
         }
-        return sources.filter { (uri, _) -> uri.startsWith("content://") || uri.startsWith("file://") }.map { (s, title) ->
+        val local = sources.filter { (uri, _) -> uri.startsWith("content://") || uri.startsWith("file://") }
+        // A book that is a folder of files (a chapter each): made smaller on the way like a book in one file.
+        if (card.sourceType == SourceType.LOCAL_FOLDER && card.audiobook && local.isNotEmpty()) {
+            try {
+                val files = local.map { (s, title) -> Uri.parse(s) to title }
+                val bytes = files.sumOf { (uri, _) -> lengthOf(context, uri).coerceAtLeast(0) }
+                BoxShrink.folder(context, files, bytes, card.uri, File(context.cacheDir, COPIES), card.uid)?.let { small ->
+                    return small.onEachIndexed { i, track -> track.mediaId = local[i].first }
+                }
+            } catch (_: Exception) {
+                // (not this time: as they are, below)
+            }
+        }
+        return local.map { (s, title) ->
             val uri = Uri.parse(s)
             try {
                 val length = lengthOf(context, uri)

@@ -173,7 +173,9 @@ object BoxShrink {
         private val ahead: Int,
         private val later: (() -> Unit) -> Unit,
         private val shrink: (BoxSplit.Part, File, () -> Boolean) -> Unit,
-        private val plain: ((BoxSplit.Part, File) -> Unit)?
+        private val plain: ((BoxSplit.Part, File) -> Unit)?,
+        /** The parts are files of their own (a folder), not stretches of one file: two may span the same time, so each is told apart by its number. */
+        private val numbered: Boolean = false
     ) {
         /** Goes up whenever [stop] is called: what was started ahead of time before that gives up. */
         private val stops = AtomicInteger()
@@ -231,7 +233,7 @@ object BoxShrink {
 
         private inner class Piece(val part: BoxSplit.Part, number: Int) {
             val target = File(folder, "small%03d.m4a".format(Locale.ROOT, number))
-            val key = "${part.startMs}-${part.endMs}"
+            val key = "${part.startMs}-${part.endMs}" + if (numbered) "#$number" else ""
             /** Waiting to be made, or being made, ahead of time. */
             @Volatile
             var started = false
@@ -342,6 +344,49 @@ object BoxShrink {
             later = { work -> pool.execute(work) },
             shrink = { part, file, wanted -> BoxTranscode.shrink(context, uri, part.startMs, part.endMs, file, wanted) },
             plain = if (source.cuttable) { part, file -> BoxSplit.cut(context, uri, part.startMs, part.endMs, file) } else null
+        )
+        synchronized(live) { live += made }
+        made.warmUp()
+        return made.tracks
+    }
+
+    /**
+     * A folder of files read aloud ([files]: each one's address and name, in order; [bytes] = all of them
+     * together) as small pieces, one per file. Null = not to be made smaller (they are small already, see
+     * [wanted]) or this phone can't: send them the way they are.
+     *
+     * [bookId] tells this folder from others (its address); the pieces are made in a folder for card [uid].
+     */
+    fun folder(context: Context, files: List<Pair<Uri, String>>, bytes: Long, bookId: String, folder: File, uid: String): List<BoxSend.Track>? {
+        if (files.isEmpty()) return null
+        val sources = files.map { (uri, _) -> BoxSplit.look(context, uri) ?: return null }
+        val durationMs = sources.sumOf { it.durationMs }
+        if (!wanted(true, bytes, durationMs)) return null
+        folder.mkdirs()
+        val test = File(folder, "test-$uid.m4a")
+        try {
+            BoxTranscode.shrink(context, files[0].first, 0, minOf(TRIAL_MS, sources[0].durationMs), test) { true }
+        } catch (e: Exception) {
+            BoxLog.trouble(TAG, "this phone can't make the files of card $uid smaller, sending them as they are", e)
+            return null
+        } finally {
+            test.delete()
+        }
+        val parts = files.mapIndexed { i, (_, title) -> BoxSplit.Part(0, sources[i].durationMs, title) }
+        val where = java.util.IdentityHashMap<BoxSplit.Part, Uri>()
+        parts.forEachIndexed { i, part -> where[part] = files[i].first }
+        val book = bookKey(bookId, bytes)
+        BoxLog.note(TAG, "making the ${files.size} files of card $uid smaller (they are ${kbps(bytes, durationMs)} kbit/s) as they are needed")
+        val made = Pieces(
+            parts = parts,
+            folder = File(folder, "small-$uid-" + Integer.toHexString(book.hashCode())),
+            index = index(context),
+            book = book,
+            ahead = helpers,
+            later = { work -> pool.execute(work) },
+            shrink = { part, file, wanted -> BoxTranscode.shrink(context, where.getValue(part), 0, part.endMs, file, wanted) },
+            plain = null,
+            numbered = true
         )
         synchronized(live) { live += made }
         made.warmUp()
