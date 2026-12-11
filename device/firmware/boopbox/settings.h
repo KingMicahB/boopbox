@@ -15,6 +15,17 @@ struct Settings {
   uint16_t napLookMs = 500;   // in low power the reader is looked at this often
   uint16_t offLookMs = 2000;  // "off" is a slower nap: a look this often, so a card still wakes the box (0 = really off)
   bool readerSleeps = false;  // off: the reader is sent to its own power-down too (reader.h says why that is a choice)
+  // How the two knobs are read (knobs.h): this many clicks make one step (1 = every click), and
+  // clicks that follow one another faster than the "burst" time count as one (0 = every click counts).
+  uint8_t knobVolPer = 1;
+  uint16_t knobVolBurstMs = 0;
+  uint8_t knobSongPer = 1;
+  uint16_t knobSongBurstMs = 300;  // a quick flick of the song knob is one song, not three
+  // What a quick turn is, when there is a "burst" time: false = one step, as above. true = something of its
+  // own: on the volume knob it pauses (down) or plays (up), and only a slow turn changes the volume; on the
+  // song knob it is the next or the last song, and a slow turn moves within the song.
+  bool knobVolQuick = false;
+  bool knobSongQuick = false;
   // The box's secret. A phone gets it when it is tapped on the reader, and proves it knows it
   // every time it connects over Bluetooth. The hotspot's password is made from it too.
   uint8_t secret[16] = {0};
@@ -102,6 +113,12 @@ void settingsLoad() {
   settings.napLookMs = prefs.getUShort("napLook", settings.napLookMs);
   settings.offLookMs = prefs.getUShort("offLook", settings.offLookMs);
   settings.readerSleeps = prefs.getBool("rdSleeps", settings.readerSleeps);
+  settings.knobVolPer = constrain(prefs.getUChar("volPer", settings.knobVolPer), 1, 6);
+  settings.knobVolBurstMs = min((int)prefs.getUShort("volBurst", settings.knobVolBurstMs), 2000);
+  settings.knobSongPer = constrain(prefs.getUChar("songPer", settings.knobSongPer), 1, 6);
+  settings.knobSongBurstMs = min((int)prefs.getUShort("songBurst", settings.knobSongBurstMs), 2000);
+  settings.knobVolQuick = prefs.getBool("volQuick", settings.knobVolQuick);
+  settings.knobSongQuick = prefs.getBool("songQuick", settings.knobSongQuick);
   settings.paired = prefs.getBool("paired", false);
   if (prefs.isKey("name")) prefs.getString("name", settings.name, sizeof settings.name);
   settings.haveSecret = prefs.getBytes("secret", settings.secret, sizeof settings.secret) == sizeof settings.secret;
@@ -122,6 +139,12 @@ void settingsSave() {
   prefs.putUShort("napLook", settings.napLookMs);
   prefs.putUShort("offLook", settings.offLookMs);
   prefs.putBool("rdSleeps", settings.readerSleeps);
+  prefs.putUChar("volPer", settings.knobVolPer);
+  prefs.putUShort("volBurst", settings.knobVolBurstMs);
+  prefs.putUChar("songPer", settings.knobSongPer);
+  prefs.putUShort("songBurst", settings.knobSongBurstMs);
+  prefs.putBool("volQuick", settings.knobVolQuick);
+  prefs.putBool("songQuick", settings.knobSongQuick);
   prefs.putBool("paired", settings.paired);
   prefs.putString("name", settings.name);
   settingsDirtyMs = 0;

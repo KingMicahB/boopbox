@@ -33,6 +33,7 @@ bool wifiHome = false;       // ...and it is the home network
 uint32_t hotspotUsedMs = 0;  // the last time something used it
 bool serverStarted = false;
 const uint32_t HOTSPOT_IDLE_MS = 120000;  // closes by itself after this long with nothing going on,
+const uint32_t HOTSPOT_LOST_MS = 45000;   // or this long with nothing heard from a phone that was sending a card,
 const uint32_t HOTSPOT_WAIT_MS = 60000;   // or this long after opening if no phone ever joined
 bool hotspotJoined = false;               // a phone has been on it since it opened
 
@@ -379,10 +380,12 @@ void serviceHotspot() {
       hotspotUsedMs = millis();
     }
   }
-  if (incoming.active) hotspotUsedMs = millis();
-  // (With Wi-Fi on Bluetooth is off, so a phone that never comes must not hold it open for long.)
-  if (millis() - hotspotUsedMs > (hotspotJoined ? HOTSPOT_IDLE_MS : HOTSPOT_WAIT_MS)) {
-    Serial.println("wifi: nobody is using it");
+  // (With Wi-Fi on Bluetooth is off, so a phone that never comes must not hold it open for long. Nor one
+  // that was sending a card and has gone: the phone can only find the box again, and send the rest, over
+  // Bluetooth.)
+  uint32_t limit = !hotspotJoined ? HOTSPOT_WAIT_MS : incoming.active ? HOTSPOT_LOST_MS : HOTSPOT_IDLE_MS;
+  if (millis() - hotspotUsedMs > limit) {
+    Serial.println(incoming.active ? "wifi: the phone that was sending a card is gone, back to Bluetooth" : "wifi: nobody is using it");
     hotspotClose();
   }
 }

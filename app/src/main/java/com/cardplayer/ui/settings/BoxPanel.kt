@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cardplayer.MainViewModel
 import com.cardplayer.R
 import com.cardplayer.device.BoxHeadphones
+import com.cardplayer.device.BoxKnobs
 import com.cardplayer.device.BoxCard
 import com.cardplayer.device.BoxLink
 import com.cardplayer.device.BoxScan
@@ -358,6 +359,47 @@ internal fun BoxPanel(viewModel: MainViewModel) {
                     ),
                     appSettings.boxCardRemoved
                 ) { choice -> viewModel.updateSettings { it.copy(boxCardRemoved = choice) } }
+            }
+        }
+
+        // How touchy the box's two knobs are (the box keeps it, so it has to be there to change it).
+        val knobs by box.knobs.collectAsStateWithLifecycle()
+        knobs?.let { k ->
+            SettingsGroup(stringResource(R.string.box_knobs_title), info = stringResource(R.string.box_knobs_info)) {
+                @Composable
+                fun clicks(now: Int) = (listOf(1, 2, 3, 4) + now).distinct().sorted().map {
+                    it to if (it == 1) stringResource(R.string.box_knobs_every_click) else stringResource(R.string.box_knobs_clicks, it)
+                }
+                @Composable
+                fun bursts(now: Int) = (listOf(200, 300, 500, 800) + now).distinct().sorted().map {
+                    it to stringResource(R.string.box_knobs_burst_time, it / 1000f)
+                }
+                // What a quick turn is: 0 = like a slow one, 1 = one step, 2 = something of its own.
+                fun mode(burstMs: Int, quick: Boolean) = if (burstMs == 0) 0 else if (quick) 2 else 1
+                fun burstFor(mode: Int, now: Int) = if (mode == 0) 0 else if (now > 0) now else 300
+                @Composable
+                fun modes(one: Int, own: Int) = listOf(
+                    0 to stringResource(R.string.box_knobs_burst_off),
+                    1 to stringResource(one),
+                    2 to stringResource(own)
+                )
+                @Composable
+                fun row(title: Int, choices: List<Pair<Int, String>>, now: Int, change: (Int) -> BoxKnobs) {
+                    SettingRow(title = stringResource(title), enabled = connected) {
+                        if (connected) ValueMenu(choices, now) { box.setKnobs(change(it)) }
+                        else Text(choices.firstOrNull { it.first == now }?.second.orEmpty())
+                    }
+                }
+                row(R.string.box_knobs_song_per, clicks(k.songPer), k.songPer) { k.copy(songPer = it) }
+                row(R.string.box_knobs_song_quick, modes(R.string.box_knobs_song_one, R.string.box_knobs_song_own), mode(k.songBurstMs, k.songQuick)) {
+                    k.copy(songBurstMs = burstFor(it, k.songBurstMs), songQuick = it == 2)
+                }
+                if (k.songBurstMs > 0) row(R.string.box_knobs_song_burst, bursts(k.songBurstMs), k.songBurstMs) { k.copy(songBurstMs = it) }
+                row(R.string.box_knobs_volume_per, clicks(k.volumePer), k.volumePer) { k.copy(volumePer = it) }
+                row(R.string.box_knobs_volume_quick, modes(R.string.box_knobs_volume_one, R.string.box_knobs_volume_own), mode(k.volumeBurstMs, k.volumeQuick)) {
+                    k.copy(volumeBurstMs = burstFor(it, k.volumeBurstMs), volumeQuick = it == 2)
+                }
+                if (k.volumeBurstMs > 0) row(R.string.box_knobs_volume_burst, bursts(k.volumeBurstMs), k.volumeBurstMs) { k.copy(volumeBurstMs = it) }
             }
         }
 

@@ -78,6 +78,23 @@ data class BoxWifiSignal(val hotspot: Boolean, val dbm: Int, val now: Boolean)
  */
 data class BoxPower(val napAfterMin: Int, val offAfterMin: Int)
 
+/**
+ * How the box reads its two knobs (knobs.h): that many clicks make one step of the volume, or one song, and
+ * clicks that follow one another faster than the "burst" time (milliseconds, 0 = off) count as one.
+ *
+ * With a burst time, a quick turn can instead be something of its own: on the volume knob ([volumeQuick]) it
+ * pauses (down) or plays (up); on the song knob ([songQuick]) it is the next or the last song, and a slow turn
+ * moves within the song.
+ */
+data class BoxKnobs(
+    val volumePer: Int,
+    val volumeBurstMs: Int,
+    val songPer: Int,
+    val songBurstMs: Int,
+    val volumeQuick: Boolean = false,
+    val songQuick: Boolean = false
+)
+
 /** A card on its way to the box. */
 data class BoxSending(val cardName: String, val progress: Float)
 
@@ -160,6 +177,27 @@ class BoxManager(private val app: BoopBoxApp) {
     private val _power = MutableStateFlow<BoxPower?>(null)
     /** When the box goes to sleep, as it last said (null = it has not said yet). */
     val power: StateFlow<BoxPower?> = _power.asStateFlow()
+
+    private val _knobs = MutableStateFlow<BoxKnobs?>(null)
+    /** How the box reads its knobs, as it last said (null = it has not said yet, or its firmware is older). */
+    val knobs: StateFlow<BoxKnobs?> = _knobs.asStateFlow()
+
+    /** Sets how the box reads its knobs. The box keeps it. */
+    fun setKnobs(knobs: BoxKnobs) {
+        scope.launch {
+            val sent = say(buildJsonObject {
+                put("c", "set")
+                put("volPer", knobs.volumePer)
+                put("volBurst", knobs.volumeBurstMs)
+                put("songPer", knobs.songPer)
+                put("songBurst", knobs.songBurstMs)
+                put("volQuick", if (knobs.volumeQuick) 1 else 0)
+                put("songQuick", if (knobs.songQuick) 1 else 0)
+            }) && say(buildJsonObject { put("c", "get") })
+            if (sent) _knobs.value = knobs
+            else _notices.tryEmit(app.getString(R.string.msg_box_failed, app.getString(R.string.msg_box_not_found)) to true)
+        }
+    }
 
     /** Sets when the box goes to sleep and to its deeper sleep, in minutes with nothing playing (0 = never). The box keeps it. */
     fun setPower(napAfterMin: Int, offAfterMin: Int) {
@@ -311,6 +349,9 @@ class BoxManager(private val app: BoopBoxApp) {
                 val nap = event.int("napAfter")
                 val off = event.int("deepAfter")
                 if (nap != null && off != null) _power.value = BoxPower(nap, off)
+                val volPer = event.int("volPer")
+                val songPer = event.int("songPer")
+                if (volPer != null && songPer != null) _knobs.value = BoxKnobs(volPer, event.int("volBurst") ?: 0, songPer, event.int("songBurst") ?: 0, event.int("volQuick") == 1, event.int("songQuick") == 1)
                 event["nets"]?.let { nets -> _networks.value = try { nets.jsonArray.map { it.jsonPrimitive.content } } catch (_: Exception) { emptyList() } }
             }
             "nets" -> {
